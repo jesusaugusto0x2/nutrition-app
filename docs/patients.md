@@ -161,7 +161,7 @@ nested siblings `/historia`, `/control-medidas` and `/notas`.
 
 **Status: implemented (API + table).** `GET`/`POST`
 `/api/clinic/patients/:patientId/notes` and `DELETE .../notes/:noteId`.
-The web tab arrives with #84.
+The web tab shipped with #84.
 
 - **Notes are nutritionist-only.** They live under `/api/clinic` like the
   rest of the staff API and are never exposed to the portal — the portal
@@ -182,6 +182,32 @@ The web tab arrives with #84.
   (`NOTE_BODY_MAX_LENGTH`, exported for the #84 form).
 - The seed truncates `patient_notes` (its FK to `patients` requires it)
   and leaves two fictional notes on the first patient for local dev.
+
+### Notes tab (#84)
+
+**Status: implemented.** `/patients/$patientId/notas` renders the notes:
+create form on top, most recent first below, delete behind a
+confirmation.
+
+- **`NotesTab` re-renders the API order, never sorts client-side**: the
+  list comes back most-recent-first and the web only draws it, so «create
+  → appears on top» holds by construction (the mutation invalidates
+  `noteKeys.byPatient` and the refetch returns the new order).
+- **The form extends `createNoteSchema` with error codes**, the
+  patient-form pattern: `required` / `too-long` map to Spanish in the
+  component. Saving uses `mutate` (not `mutateAsync`), so a failed save
+  stays in `createNote.isError` and cannot reject out of the submit
+  handler; the success notice hides on the next edit (spec 31).
+- **Delete asks through `ConfirmDialog`**, a new generic dialog over Base
+  UI (shown at `/dev/components`); cancel never calls the API. There is
+  no undo: notes are soft-deleted server-side, but nothing restores them
+  yet, so the copy says the note stops appearing rather than promising
+  irreversibility it cannot enforce.
+- **`apiClient` gained `delete`** (204-without-body), mirroring
+  `postEmpty`.
+- Dates come from `formatDate(note.createdAt)` — never formatted by hand.
+  The note text never reaches the portal: the tab lives under `/api/clinic`
+  routes, and the portal API has no notes endpoint (#80).
 
 ## Consultations
 
