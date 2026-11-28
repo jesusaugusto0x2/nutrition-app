@@ -2,6 +2,7 @@ import { LockIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { comingSoonItems } from '@/components/navigation/nav-items';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ComingSoonCard, EmptyState } from '@/components/ui/empty-state';
 import {
   FormAlert,
@@ -120,6 +121,34 @@ export function MessagesCatalog() {
           </CatalogRow>
         </div>
       </CatalogSection>
+      <CatalogSection id="confirm-dialog" title={components.confirmDialog}>
+        <CatalogRow label={samples.deleteNote.confirm} className="block">
+          <ConfirmDialogTrigger />
+        </CatalogRow>
+      </CatalogSection>
+    </>
+  );
+}
+
+/** Opens the catalog dialog; the dialog itself renders in a portal. */
+function ConfirmDialogTrigger() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="danger" onClick={() => setOpen(true)}>
+        <Trash2Icon aria-hidden />
+        {samples.deleteNote.confirm}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={samples.deleteNote.title}
+        confirmLabel={samples.deleteNote.confirm}
+        cancelLabel={samples.deleteNote.cancel}
+        onConfirm={() => setOpen(false)}
+      >
+        {samples.deleteNote.description}
+      </ConfirmDialog>
     </>
   );
 }

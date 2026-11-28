@@ -59,6 +59,7 @@ export const catalog = {
     empty: '34 · Estado vacío',
     comingSoonCard: '35 · Tarjeta Próximamente',
     saveBar: '36 · Barra de guardado (móvil)',
+    confirmDialog: 'Diálogo de confirmación (sin número en la especificación)',
   },
   labels: {
     variants: 'Variantes',
@@ -155,6 +156,12 @@ export const catalog = {
     removed: 'Se quitó «Intolerancia a la lactosa».',
     notShown: 'No se muestra «Menopausia» porque no aplica por sexo o edad.',
     createPatient: 'Crear nuevo paciente',
+    deleteNote: {
+      title: '¿Eliminar esta nota?',
+      description: 'La nota dejará de aparecer en la ficha del paciente.',
+      confirm: 'Eliminar',
+      cancel: 'Cancelar',
+    },
     saveBarStates: {
       ready: 'Listo',
       incomplete: 'Incompleto',

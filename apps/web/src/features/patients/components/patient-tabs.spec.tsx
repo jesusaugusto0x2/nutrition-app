@@ -54,6 +54,7 @@ function stubProfileApi(consultations: Consultation[] = [consultation]) {
     [`/api/clinic/patients/${patient.id}`]: () => json(200, patient),
     [`/api/clinic/patients/${patient.id}/consultations`]: () =>
       json(200, consultations),
+    [`/api/clinic/patients/${patient.id}/notes`]: () => json(200, []),
   });
 }
 
@@ -97,7 +98,6 @@ describe('PatientProfileTabs', () => {
   it.each([
     [t.profileTabs.history, t.profileTabs.comingSoon.history],
     [t.profileTabs.measurements, t.profileTabs.comingSoon.measurements],
-    [t.profileTabs.notes, t.profileTabs.comingSoon.notes],
   ])(
     'shows a designed placeholder on %s until its ticket wires it in',
     async (label, description) => {

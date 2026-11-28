@@ -69,6 +69,7 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['empty', components.empty],
       ['coming-soon-card', components.comingSoonCard],
       ['save-bar', components.saveBar],
+      ['confirm-dialog', components.confirmDialog],
     ],
   },
 ];
