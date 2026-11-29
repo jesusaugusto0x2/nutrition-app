@@ -47,6 +47,11 @@ export const apiClient = {
     });
   },
 
+  /** For endpoints that remove a record and answer 204 without a body. */
+  async delete(path: string): Promise<void> {
+    await request(path, z.unknown(), { method: 'DELETE' });
+  },
+
   patch<TSchema extends z.ZodType>(
     path: string,
     body: unknown,

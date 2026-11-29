@@ -191,6 +191,25 @@ export const es = {
     notFound: 'Consulta no encontrada',
     saveFailed: 'No pudimos guardar la consulta. Inténtalo de nuevo.',
   },
+  notes: {
+    newNote: 'Nueva nota',
+    placeholder: 'Escribe una nota interna…',
+    save: 'Guardar nota',
+    saved: 'Nota guardada',
+    empty:
+      'Todavía no hay notas. Las notas son internas: solo el consultorio las ve.',
+    bodyRequired: 'Escribe la nota.',
+    bodyTooLong: (characters: number) =>
+      `Usa como máximo ${characters} caracteres.`,
+    createFailed: 'No pudimos guardar la nota.',
+    createFailedDescription: 'Inténtalo de nuevo.',
+    deleteFailed: 'No pudimos eliminar la nota.',
+    deleteFailedDescription: 'Inténtalo de nuevo.',
+    delete: 'Eliminar',
+    deleteOf: (date: string) => `Eliminar nota del ${date}`,
+    deleteTitle: '¿Eliminar esta nota?',
+    deleteDescription: 'La nota dejará de aparecer en la ficha del paciente.',
+  },
   trend: {
     down: (amount: string) => `Bajó ${amount}`,
     up: (amount: string) => `Subió ${amount}`,
