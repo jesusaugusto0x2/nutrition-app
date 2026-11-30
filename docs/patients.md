@@ -155,6 +155,34 @@ nested siblings `/historia`, `/control-medidas` and `/notas`.
 - Pacientes stays `aria-current` in the navigation on every tab for free:
   the nav links match by route prefix, and the tabs are nested paths.
 
+### Summary tab (#82)
+
+**Status: implemented.** Resumen is now the §9.2 snapshot: initial/current
+weight cards, total change with its percentage, the weight chart, the
+latest consultation and the (future) diagnosis chips.
+
+- **The math lives in `@nutri/utils`** (`summarizeWeightEvolution`,
+  `toWeightChartPoints`): pure functions over the consultation list the
+  API returns newest-first, so the portal and any later screen reuse the
+  same numbers. The percentage is against the initial weight, rounded to
+  one decimal; each point's BMI is `null` when that consultation has no
+  height.
+- **`formatPercentChange` joins `lib/format`** — components never
+  assemble `%` by hand.
+- **The consultation list stays below the snapshot for now.** It is the
+  only entry point to edit a past consultation until Control de medidas
+  (#83) ships the same per-record edit links; removing it earlier would
+  break that flow.
+- **Two intentional slots render nothing yet**: `DiagnosisChips` (data
+  arrives with the history, #87) and `PortalAccessSlot` (#92, the portal
+  access card drop-in). An empty list means no chips and no errors —
+  there is no placeholder.
+- **No consultations → designed empty state** with a «Nueva consulta»
+  action; the chart falls back to `SinglePoint` with one consultation.
+- Reminder for specs: web tests resolve `@nutri/utils` from its built
+  `dist`, so adding an export requires `pnpm nx build utils` before
+  `vitest` sees it (same for `schemas`).
+
 ## Notes
 
 ### Internal patient notes (#80)
