@@ -5,6 +5,7 @@ import {
   formatDate,
   formatDecimal,
   formatMeasurement,
+  formatPercentChange,
   formatQuantity,
   formatQuantityChange,
   formatQuantityWithUnit,
@@ -63,6 +64,14 @@ describe('formatChange', () => {
 
   it('treats values that round to zero as no change', () => {
     expect(formatChange(-0.04)).toBe('0,0');
+  });
+});
+
+describe('formatPercentChange', () => {
+  it('appends the percent sign to a signed change', () => {
+    expect(formatPercentChange(2.3)).toBe('+2,3 %');
+    expect(formatPercentChange(-8.3)).toBe('−8,3 %');
+    expect(formatPercentChange(0)).toBe('0,0 %');
   });
 });
 

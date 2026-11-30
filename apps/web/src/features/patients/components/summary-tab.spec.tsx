@@ -1,0 +1,207 @@
+import type { AuthMe, Consultation, Patient } from '@nutri/schemas';
+import { screen, within } from '@testing-library/react';
+import { t } from '@/i18n';
+import { json, openApp, stubApi } from '@/features/auth/testing';
+
+const user = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'ana@example.com',
+  name: 'Ana',
+  emailVerified: true,
+};
+const staff: AuthMe = {
+  user,
+  memberships: [
+    {
+      clinicId: '00000000-0000-4000-8000-000000000002',
+      clinicName: 'Consultorio',
+      role: 'owner',
+    },
+  ],
+  patientAccess: [],
+};
+
+const patient: Patient = {
+  id: '00000000-0000-4000-8000-000000000003',
+  firstName: 'María',
+  lastName: 'López',
+  birthDate: '1990-05-10',
+  sex: 'female',
+  phone: null,
+  address: null,
+  createdAt: '2026-01-01T10:00:00.000Z',
+  updatedAt: '2026-01-01T10:00:00.000Z',
+};
+
+function makeConsultation(
+  id: string,
+  date: string,
+  weightKg: number,
+  heightM: number | null = null,
+  notes: string | null = null,
+): Consultation {
+  return {
+    id,
+    patientId: patient.id,
+    date,
+    weightKg,
+    heightM,
+    armCm: null,
+    waistCm: null,
+    legCm: null,
+    hipCm: null,
+    notes,
+    createdAt: `${date}T15:00:00.000Z`,
+    updatedAt: `${date}T15:00:00.000Z`,
+  };
+}
+
+function stubSummaryApi(consultations: Consultation[]) {
+  stubApi({
+    '/api/auth/me': () => json(200, staff),
+    [`/api/clinic/patients/${patient.id}`]: () => json(200, patient),
+    [`/api/clinic/patients/${patient.id}/consultations`]: () =>
+      json(200, consultations),
+  });
+}
+
+describe('SummaryTab', () => {
+  it('shows the empty state with the new consultation action without consultations', async () => {
+    stubSummaryApi([]);
+    openApp(`/patients/${patient.id}`);
+
+    expect(
+      await screen.findByText(t.patients.summary.empty),
+    ).toBeInTheDocument();
+    const newLinks = screen.getAllByRole('link', {
+      name: t.consultations.newConsultation,
+    });
+    expect(
+      newLinks.some((link) =>
+        link.getAttribute('href')?.includes('/nueva-consulta'),
+      ),
+    ).toBe(true);
+  });
+
+  it('shows the initial and current weight cards with their BMI', async () => {
+    stubSummaryApi([
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000002',
+        '2026-11-10',
+        64.2,
+        1.65,
+      ),
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000001',
+        '2026-09-01',
+        70,
+        1.65,
+      ),
+    ]);
+    openApp(`/patients/${patient.id}`);
+
+    expect(
+      await screen.findByText(t.patients.summary.initialWeight),
+    ).toBeInTheDocument();
+    expect(screen.getByText('01/09/2026 · IMC 25,7')).toBeInTheDocument();
+    expect(
+      screen.getByText(t.patients.summary.currentWeight),
+    ).toBeInTheDocument();
+    expect(screen.getByText('10/11/2026 · IMC 23,6')).toBeInTheDocument();
+  });
+
+  it('shows the total change with the percentage against the initial weight', async () => {
+    stubSummaryApi([
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000002',
+        '2026-11-10',
+        64.2,
+      ),
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000001',
+        '2026-09-01',
+        70,
+      ),
+    ]);
+    openApp(`/patients/${patient.id}`);
+
+    expect(
+      await screen.findByText(t.consultations.totalChange),
+    ).toBeInTheDocument();
+    // formatQuantityChange: −5,8 kg; formatPercentChange: −8,3 % vs peso inicial.
+    expect(screen.getAllByText('−5,8 kg').length).toBeGreaterThan(0);
+    expect(screen.getByText(/−8,3 %/)).toHaveTextContent(
+      `−8,3 % ${t.patients.summary.vsInitial}`,
+    );
+  });
+
+  it('renders the weight chart with a link to control de medidas', async () => {
+    stubSummaryApi([
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000002',
+        '2026-11-10',
+        64.2,
+      ),
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000001',
+        '2026-09-01',
+        70,
+      ),
+    ]);
+    openApp(`/patients/${patient.id}`);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: t.patients.summary.weightEvolution,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: t.consultations.viewMeasurements }),
+    ).toHaveAttribute('href', `/patients/${patient.id}/control-medidas`);
+  });
+
+  it('summarizes the latest consultation with its note', async () => {
+    stubSummaryApi([
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000002',
+        '2026-11-10',
+        64.2,
+        null,
+        'Toleró bien el plan',
+      ),
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000001',
+        '2026-09-01',
+        70,
+      ),
+    ]);
+    openApp(`/patients/${patient.id}`);
+
+    const latestCard = within(
+      (
+        await screen.findByRole('heading', { name: t.consultations.latest })
+      ).closest('[data-slot="card"]') as HTMLElement,
+    );
+    expect(latestCard.getByText('10/11/2026')).toBeInTheDocument();
+    expect(
+      latestCard.getByText(t.patients.summary.consultationsTotal(2)),
+    ).toBeInTheDocument();
+    expect(latestCard.getByText('Toleró bien el plan')).toBeInTheDocument();
+  });
+
+  it('renders no diagnosis chips while the history is empty', async () => {
+    stubSummaryApi([
+      makeConsultation(
+        '00000000-0000-4000-8000-000000000001',
+        '2026-09-01',
+        70,
+      ),
+    ]);
+    openApp(`/patients/${patient.id}`);
+
+    await screen.findByText(t.patients.summary.initialWeight);
+    expect(
+      screen.queryByText(t.patients.summary.diagnoses),
+    ).not.toBeInTheDocument();
+  });
+});

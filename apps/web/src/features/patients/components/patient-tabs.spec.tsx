@@ -89,7 +89,9 @@ describe('PatientProfileTabs', () => {
     stubProfileApi();
     openApp(`/patients/${patient.id}`);
 
-    await screen.findByText('10/11/2026');
+    // The summary snapshot and the consultation list both show the date.
+    await screen.findByRole('heading', { name: t.consultations.latest });
+    expect(screen.getAllByText('10/11/2026').length).toBeGreaterThan(1);
     expect(
       screen.getByRole('link', { name: t.consultations.newConsultation }),
     ).toBeInTheDocument();
@@ -104,7 +106,7 @@ describe('PatientProfileTabs', () => {
       stubProfileApi();
       openApp(`/patients/${patient.id}`);
 
-      await screen.findByText('10/11/2026');
+      await screen.findByRole('heading', { name: t.consultations.latest });
       fireEvent.click(screen.getByRole('tab', { name: label }));
 
       await screen.findByText(description);
@@ -116,7 +118,7 @@ describe('PatientProfileTabs', () => {
     stubProfileApi();
     const { router } = openApp(`/patients/${patient.id}`);
 
-    await screen.findByText('10/11/2026');
+    await screen.findByRole('heading', { name: t.consultations.latest });
     fireEvent.click(screen.getByRole('tab', { name: t.profileTabs.notes }));
 
     await waitFor(() => {
