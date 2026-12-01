@@ -40,6 +40,11 @@ export function formatChange(value: number, fractionDigits = 1): string {
   return withMinus(numberFormat(fractionDigits, 'exceptZero').format(value));
 }
 
+/** Signed percentage, e.g. `+2,3 %` / `−8,3 %`. */
+export function formatPercentChange(value: number): string {
+  return `${formatChange(value)} %`;
+}
+
 /** Number followed by its unit, e.g. `74,9 kg`. */
 export function formatMeasurement(
   value: number,

@@ -149,6 +149,19 @@ export const es = {
       createFailed: 'No pudimos registrar el paciente. Inténtalo de nuevo.',
       updateFailed: 'No pudimos guardar los cambios. Inténtalo de nuevo.',
     },
+    summary: {
+      initialWeight: 'Peso inicial',
+      currentWeight: 'Peso actual',
+      weightEvolution: 'Evolución del peso',
+      vsInitial: 'vs peso inicial',
+      daysSince: (days: number) =>
+        days === 1 ? 'Hace 1 día' : `Hace ${days} días`,
+      consultationsTotal: (count: number) =>
+        count === 1 ? '1 consulta en total' : `${count} consultas en total`,
+      diagnoses: 'Diagnósticos',
+      empty:
+        'Aún no hay consultas de este paciente. La primera consulta define el peso inicial.',
+    },
   },
   consultations: {
     listTitle: 'Consultas',
