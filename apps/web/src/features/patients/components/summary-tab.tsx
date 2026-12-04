@@ -21,7 +21,8 @@ import {
   formatQuantityWithUnit,
 } from '@/lib/format';
 import { consultationsQueryOptions } from '@/features/consultations/api';
-import { DiagnosisChips } from './diagnosis-chips';
+import { nutritionHistoryQueryOptions } from '@/features/nutrition-history/api';
+import { DiagnosesCard } from './diagnoses-card';
 import { MeasureChangesCard } from './measure-changes-card';
 import { PortalAccessSlot } from './portal-access-slot';
 
@@ -29,13 +30,16 @@ import { PortalAccessSlot } from './portal-access-slot';
  * Resumen tab (§9.2): the operational snapshot of the patient — initial
  * and current weight, total change with its percentage, the weight chart,
  * the latest consultation, the change of each measurement (#116) and the
- * diagnosis chips (empty until #87). The
+ * diagnoses written in the nutrition history (#88). The
  * consultation list stays below it (see `PatientProfile`).
  */
 export function SummaryTab({ patientId }: { patientId: string }) {
   const { data: consultations } = useSuspenseQuery(
     consultationsQueryOptions(patientId),
   );
+  const {
+    data: { history },
+  } = useSuspenseQuery(nutritionHistoryQueryOptions(patientId));
 
   const summary = summarizeWeightEvolution(consultations);
   if (!summary) {
@@ -123,7 +127,7 @@ export function SummaryTab({ patientId }: { patientId: string }) {
 
       <MeasureChangesCard consultations={consultations} />
 
-      <DiagnosisChips diagnoses={[]} />
+      <DiagnosesCard history={history} />
       <PortalAccessSlot />
     </div>
   );

@@ -56,10 +56,33 @@ function makeConsultation(
   };
 }
 
-function stubSummaryApi(consultations: Consultation[]) {
+function stubSummaryApi(
+  consultations: Consultation[],
+  diagnoses: {
+    clinicalDiagnosis: string | null;
+    nutritionalDiagnosis: string | null;
+  } | null = null,
+) {
   stubApi({
     '/api/auth/me': () => json(200, staff),
     [`/api/clinic/patients/${patient.id}`]: () => json(200, patient),
+    [`/api/clinic/patients/${patient.id}/history`]: () =>
+      json(200, {
+        history: diagnoses && {
+          id: '00000000-0000-4000-8000-000000000009',
+          patientId: patient.id,
+          historyDate: '2026-03-10',
+          weightKg: null,
+          heightM: null,
+          guide: null,
+          antecedents: {},
+          otherPathologies: [],
+          observations: null,
+          createdAt: '2026-03-10T15:00:00.000Z',
+          updatedAt: '2026-03-10T15:00:00.000Z',
+          ...diagnoses,
+        },
+      }),
     [`/api/clinic/patients/${patient.id}/consultations`]: () =>
       json(200, consultations),
   });
@@ -189,7 +212,35 @@ describe('SummaryTab', () => {
     expect(latestCard.getByText('Toleró bien el plan')).toBeInTheDocument();
   });
 
-  it('renders no diagnosis chips while the history is empty', async () => {
+  it('shows the diagnoses written in the nutrition history', async () => {
+    stubSummaryApi(
+      [
+        makeConsultation(
+          '00000000-0000-4000-8000-000000000001',
+          '2026-09-01',
+          70,
+        ),
+      ],
+      {
+        clinicalDiagnosis: 'Estreñimiento y ansiedad.',
+        nutritionalDiagnosis: null,
+      },
+    );
+    openApp(`/patients/${patient.id}`);
+
+    const card = within(
+      await screen.findByRole('region', { name: t.patients.summary.diagnoses }),
+    );
+    expect(
+      card.getByText(t.patients.summary.clinicalDiagnosis),
+    ).toBeInTheDocument();
+    expect(card.getByText('Estreñimiento y ansiedad.')).toBeInTheDocument();
+    expect(
+      card.queryByText(t.patients.summary.nutritionalDiagnosis),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders no diagnoses while the history has none', async () => {
     stubSummaryApi([
       makeConsultation(
         '00000000-0000-4000-8000-000000000001',

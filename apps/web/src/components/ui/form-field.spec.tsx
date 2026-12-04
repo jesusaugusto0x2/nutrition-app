@@ -13,6 +13,16 @@ describe('FormField', () => {
     expect(screen.getByLabelText('Teléfono')).toHaveAttribute('type', 'tel');
   });
 
+  it('uses the given id so other elements can point at the control', () => {
+    render(
+      <FormField label="Peso" id="weight">
+        {(control) => <Input {...control} />}
+      </FormField>,
+    );
+
+    expect(screen.getByLabelText('Peso')).toHaveAttribute('id', 'weight');
+  });
+
   it('describes the control with its help text', () => {
     render(
       <FormField label="Guía" description="Opcional">

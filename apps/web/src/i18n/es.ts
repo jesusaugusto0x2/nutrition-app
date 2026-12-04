@@ -76,12 +76,6 @@ export const es = {
     history: 'Historia nutricional',
     measurements: 'Control de medidas',
     notes: 'Notas',
-    /** What a not-yet-wired tab will show; the badge says «Próximamente». */
-    comingSoon: {
-      history: 'Sus antecedentes y hábitos, en la ficha de anamnesis.',
-      notes:
-        'Anotaciones internas sobre el paciente, solo para el consultorio.',
-    },
   },
   pagination: {
     label: (items: string) => `Páginas de ${items}`,
@@ -185,6 +179,8 @@ export const es = {
       consultationsTotal: (count: number) =>
         count === 1 ? '1 consulta en total' : `${count} consultas en total`,
       diagnoses: 'Diagnósticos',
+      clinicalDiagnosis: 'Clínico',
+      nutritionalDiagnosis: 'Nutricional',
       empty:
         'Aún no hay consultas de este paciente. La primera consulta define el peso inicial.',
       measures: {
@@ -241,6 +237,80 @@ export const es = {
     saveFailed: 'No pudimos guardar la consulta. Inténtalo de nuevo.',
   },
   /** Control de medidas tab (§9.5). */
+  nutritionHistory: {
+    intro: (date: string) =>
+      `Se llenó el ${date} · puede editarla cuando quiera`,
+    introEmpty: 'Aún no se ha llenado. Complétela en la primera consulta.',
+    save: 'Guardar historia',
+    saving: 'Guardando…',
+    saved: 'Historia nutricional guardada.',
+    saveFailed:
+      'No se pudo guardar la historia. Revise los datos e intente de nuevo.',
+    personal: {
+      title: 'Datos personales',
+      historyDate: 'Fecha de la historia',
+      age: 'Edad',
+      sex: 'Sexo',
+      editHint:
+        'Nombre, dirección, teléfono y nacimiento se editan con «Editar» en la ficha.',
+    },
+    weightHeight: {
+      title: 'Peso y talla',
+      weight: 'Peso',
+      height: 'Talla',
+      guide: 'Guía',
+      guidePlaceholder: 'Escriba aquí',
+    },
+    diagnosis: {
+      title: 'Diagnóstico',
+      clinical: 'Diagnóstico clínico',
+      nutritional: 'Diagnóstico nutricional',
+    },
+    antecedents: {
+      title: 'Antecedentes clínicos',
+      hint: 'Toque Sí o No. Tóquelo otra vez para dejarlo sin responder.',
+      counter: (answered: number, unanswered: number) =>
+        `${answered} ${answered === 1 ? 'respondido' : 'respondidos'} · ${unanswered} sin responder`,
+      hidden: (labels: string) =>
+        `No se muestra ${labels} porque no aplica por sexo o edad.`,
+      labels: {
+        hypertension: 'HTA',
+        heartDisease: 'Cardiopatías',
+        cholesterol: 'Colesterol',
+        diabetes: 'Diabetes',
+        stress: 'Estrés',
+        triglycerides: 'Triglicéridos',
+        insomnia: 'Insomnio',
+        headache: 'Dolor de cabeza',
+        allergies: 'Alergias',
+        constipation: 'Estreñimiento',
+        fluidRetention: 'Retención de líquidos',
+        lowBackPain: 'Lumbago',
+        menstruation: 'Menstruación',
+        menopause: 'Menopausia',
+        anxiety: 'Ansiedad',
+        gastritis: 'Gastritis',
+        circulationProblems: 'Problemas de circulación',
+      },
+    },
+    otherPathologies: {
+      title: 'Otras patologías',
+      hint: 'Las que agregue aquí se pueden quitar cuando quiera.',
+      add: 'Agregar otra patología',
+      name: 'Nombre de la patología',
+      confirm: 'Agregar',
+      remove: (name: string) => `Quitar ${name}`,
+      duplicate: 'Esa patología ya está en la lista.',
+      limit: (max: number) => `Puede agregar hasta ${max} patologías.`,
+    },
+    observations: 'Observaciones',
+    errors: {
+      historyDate:
+        'Escriba una fecha válida que no sea futura ni anterior al nacimiento.',
+      weight: 'Escriba un peso válido en kg.',
+      height: 'Escriba una talla válida en metros.',
+    },
+  },
   measurementsTab: {
     evolution: 'Evolución',
     /** Accessible name of the metric chips on phones. */

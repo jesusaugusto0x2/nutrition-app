@@ -1,26 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { HistoryIcon } from 'lucide-react';
-import { ComingSoonCard } from '@/components/ui/empty-state';
+import { NutritionHistoryTab } from '@/features/nutrition-history/components/nutrition-history-tab';
+import { nutritionHistoryQueryOptions } from '@/features/nutrition-history/api';
 import { PatientShell } from '@/features/patients/components/patient-shell';
-import { t } from '@/i18n';
 
 export const Route = createFileRoute('/_clinic/patients/$patientId/historia')({
+  loader: async ({ context, params }) => {
+    // The parent layout already validated the patient; here we add what
+    // Historia nutricional renders.
+    await context.queryClient.ensureQueryData(
+      nutritionHistoryQueryOptions(params.patientId),
+    );
+  },
   component: HistoryPage,
 });
 
-/**
- * Historia nutricional lands with its content in #87; until then the tab
- * shows a designed placeholder instead of a broken or blank screen.
- */
 function HistoryPage() {
   const { patientId } = Route.useParams();
   return (
     <PatientShell patientId={patientId} active="history">
-      <ComingSoonCard
-        icon={HistoryIcon}
-        title={t.profileTabs.history}
-        description={t.profileTabs.comingSoon.history}
-      />
+      <NutritionHistoryTab patientId={patientId} />
     </PatientShell>
   );
 }

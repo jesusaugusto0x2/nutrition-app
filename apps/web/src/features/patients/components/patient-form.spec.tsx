@@ -52,6 +52,8 @@ function stubPatientsApi({
         return patch();
       if (path === `/api/clinic/patients/${patient.id}/consultations`)
         return json(200, []);
+      if (path === `/api/clinic/patients/${patient.id}/history`)
+        return json(200, { history: null });
       return null;
     })();
     return respond

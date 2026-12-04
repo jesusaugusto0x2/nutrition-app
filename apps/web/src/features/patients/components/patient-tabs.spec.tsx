@@ -52,6 +52,8 @@ function stubProfileApi(consultations: Consultation[] = [consultation]) {
   stubApi({
     '/api/auth/me': () => json(200, staff),
     [`/api/clinic/patients/${patient.id}`]: () => json(200, patient),
+    [`/api/clinic/patients/${patient.id}/history`]: () =>
+      json(200, { history: null }),
     [`/api/clinic/patients/${patient.id}/consultations`]: () =>
       json(200, consultations),
     [`/api/clinic/patients/${patient.id}/notes`]: () => json(200, []),
@@ -97,14 +99,16 @@ describe('PatientProfileTabs', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a designed placeholder on Historia nutricional until #88 wires it in', async () => {
+  it('renders Historia nutricional with its form', async () => {
     stubProfileApi();
     openApp(`/patients/${patient.id}`);
 
     await screen.findByRole('heading', { name: t.consultations.latest });
     fireEvent.click(screen.getByRole('tab', { name: t.profileTabs.history }));
 
-    await screen.findByText(t.profileTabs.comingSoon.history);
+    await screen.findByRole('heading', {
+      name: t.nutritionHistory.antecedents.title,
+    });
     expect(activeTab()).toHaveTextContent(t.profileTabs.history);
   });
 
