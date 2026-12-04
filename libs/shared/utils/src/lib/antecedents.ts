@@ -15,9 +15,9 @@ export interface AntecedentCondition {
 /**
  * Antecedents that only apply to some patients (§9.3: the form hides
  * «Menopausia» when it does not apply by sex or age). The ages are a
- * product decision recorded in docs/nutrition-history.md: menstruation from
- * 9 years (earliest usual menarche), menopause from 40 (the design's
- * 34-year-old woman does not see it).
+ * product decision recorded in docs/patients.md («Nutrition history data
+ * (#87)»): menstruation from 9 years (earliest usual menarche), menopause
+ * from 40 (the design's 34-year-old woman does not see it).
  */
 export const ANTECEDENT_CONDITIONS: Readonly<
   Partial<Record<AntecedentKey, AntecedentCondition>>
