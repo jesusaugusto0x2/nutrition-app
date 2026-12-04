@@ -296,3 +296,27 @@ confirmation.
   `deleted_at IS NULL` on both writes, and the service maps «no row» to 404. Probed ids reveal nothing.
 - Repository methods accept an optional `tx` like the other repositories,
   for the day a write spans modules.
+
+## Navigation
+
+### Coming soon screen (#89)
+
+**Status: implemented.** `/proximamente` (staff layout, so signed-out
+callers never reach it) shows the four future features as `ComingSoonCard`s
+(spec 35) under a «Próximamente» heading, matching design §13. The features
+themselves are not built.
+
+- **One list drives the menu and the screen.** `comingSoonItems` in
+  `nav-items.ts` gained a `feature` key into `t.comingSoon.features`; the
+  sidebar's disabled entries, the screen's cards and the catalog all map
+  over it, so the order and icons cannot drift apart.
+- **The sidebar keeps the four disabled entries** under the heading, as the
+  design's desktop sidebar does: they are the roadmap list, not buttons.
+  Only the «Próximamente» heading is a link (`comingSoonTo`, passed by the
+  `_clinic` layout); it takes the active style (`primary-soft`) on the
+  screen and is now `min-h-touch` tall, since it became a control.
+- **The phone bar's third cell got its route** (`/proximamente`), so both
+  navigations reach the screen and mark it `aria-current="page"` there.
+- **Nothing on the screen is actionable.** The cards are articles with a
+  «Próximamente» badge; there are no buttons or links that do nothing
+  (spec covered).

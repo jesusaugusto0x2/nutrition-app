@@ -21,14 +21,18 @@ export interface NavItem {
   to?: LinkProps['to'];
 }
 
+export type ComingSoonFeature = keyof typeof t.comingSoon.features;
+
 export interface ComingSoonItem {
+  /** Its card on the Próximamente screen (`t.comingSoon.features`). */
+  feature: ComingSoonFeature;
   label: string;
   icon: LucideIcon;
 }
 
 /**
  * Main destinations. Inicio points at `/`, which redirects to Pacientes
- * until the home screen exists; Próximamente gets its `to` with its route.
+ * until the home screen exists.
  */
 export const mainNavItems: readonly NavItem[] = [
   { key: 'home', label: t.nav.home, icon: HouseIcon, to: '/' },
@@ -38,13 +42,37 @@ export const mainNavItems: readonly NavItem[] = [
 /** The phone bar adds Próximamente as a third destination. */
 export const bottomNavItems: readonly NavItem[] = [
   ...mainNavItems,
-  { key: 'comingSoon', label: t.nav.comingSoon, icon: ClockIcon },
+  {
+    key: 'comingSoon',
+    label: t.nav.comingSoon,
+    icon: ClockIcon,
+    to: '/proximamente',
+  },
 ];
 
-/** Disabled entries under «Próximamente» in the sidebar. */
+/**
+ * Future features: disabled entries under «Próximamente» in the sidebar
+ * (the roadmap list) and, in the same order, the cards of its screen.
+ */
 export const comingSoonItems: readonly ComingSoonItem[] = [
-  { label: t.comingSoon.features.agenda.menu, icon: CalendarDaysIcon },
-  { label: t.comingSoon.features.mealPlan.menu, icon: UtensilsIcon },
-  { label: t.comingSoon.features.pdfReport.menu, icon: FileTextIcon },
-  { label: t.comingSoon.features.whatsapp.menu, icon: BellIcon },
+  {
+    feature: 'agenda',
+    label: t.comingSoon.features.agenda.menu,
+    icon: CalendarDaysIcon,
+  },
+  {
+    feature: 'mealPlan',
+    label: t.comingSoon.features.mealPlan.menu,
+    icon: UtensilsIcon,
+  },
+  {
+    feature: 'pdfReport',
+    label: t.comingSoon.features.pdfReport.menu,
+    icon: FileTextIcon,
+  },
+  {
+    feature: 'whatsapp',
+    label: t.comingSoon.features.whatsapp.menu,
+    icon: BellIcon,
+  },
 ];

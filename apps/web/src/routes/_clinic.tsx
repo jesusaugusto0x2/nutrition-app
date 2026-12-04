@@ -22,6 +22,7 @@ function ClinicLayout() {
   return (
     <div className="flex min-h-dvh flex-wrap">
       <Sidebar
+        comingSoonTo="/proximamente"
         account={<SidebarAccount />}
         className="hidden md:flex md:flex-[1_1_var(--spacing-sidebar)]"
       />
