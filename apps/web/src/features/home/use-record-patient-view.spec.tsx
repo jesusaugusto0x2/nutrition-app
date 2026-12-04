@@ -45,6 +45,8 @@ function openProfile(views: () => Response = noContent) {
   const fetchMock = stubApi({
     '/api/auth/me': () => json(200, staff),
     [`/api/clinic/patients/${patient.id}`]: () => json(200, patient),
+    [`/api/clinic/patients/${patient.id}/history`]: () =>
+      json(200, { history: null }),
     [`/api/clinic/patients/${patient.id}/consultations`]: () => json(200, []),
     [`/api/clinic/patients/${patient.id}/notes`]: () => json(200, []),
     [viewsPath]: views,
