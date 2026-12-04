@@ -4,6 +4,7 @@ import {
   pgEnum,
   pgTable,
   text,
+  timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -25,6 +26,9 @@ export const patients = pgTable(
     sex: patientSex().notNull(),
     phone: text(),
     address: text(),
+    // When someone in the clinic last opened the profile: the home screen's
+    // «Vistos recientemente». Null until the first view.
+    lastViewedAt: timestamp({ withTimezone: true }),
     ...softDeleteColumn,
   },
   (table) => [
