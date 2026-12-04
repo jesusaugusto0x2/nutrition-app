@@ -17,8 +17,11 @@ import { patientFullName } from '../patient-name';
 /** What a patient row shows besides the patient itself. */
 export interface PatientSummary {
   patient: Pick<Patient, 'id' | 'firstName' | 'lastName' | 'birthDate'>;
-  /** Latest consultation, `null` before the first one. */
-  lastConsultation: { date: string; weightKg: number } | null;
+  /**
+   * Latest consultation, `null` before the first one. `weightKg` is `null`
+   * when the caller only knows the date (recently viewed on home).
+   */
+  lastConsultation: { date: string; weightKg: number | null } | null;
   /** Weight change against the consultation before the latest one. */
   weightChange: number | null;
 }
@@ -54,7 +57,7 @@ function ageAndLastVisit({ patient, lastConsultation }: PatientSummary) {
 
 /** «58,4 kg · subió 1,3 kg». */
 function weightAndChange({ lastConsultation, weightChange }: PatientSummary) {
-  if (!lastConsultation) {
+  if (lastConsultation?.weightKg == null) {
     return t.patients.noConsultations;
   }
   const weight = formatQuantityWithUnit(lastConsultation.weightKg, 'weight');
@@ -112,7 +115,7 @@ export function PatientRow({
             : ageAndLastVisit(summary)}
         </span>
       </span>
-      {variant === 'list' && lastConsultation && (
+      {variant === 'list' && lastConsultation?.weightKg != null && (
         <span className="flex shrink-0 flex-col items-end gap-1">
           <span className="font-bold">
             {formatQuantityWithUnit(lastConsultation.weightKg, 'weight')}
@@ -191,7 +194,7 @@ export function PatientTable({
                     : t.common.notAvailable}
                 </td>
                 <td className="font-bold">
-                  {lastConsultation
+                  {lastConsultation?.weightKg != null
                     ? formatQuantityWithUnit(
                         lastConsultation.weightKg,
                         'weight',
