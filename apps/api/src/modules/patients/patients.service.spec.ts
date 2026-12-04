@@ -1,5 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { RECENT_PATIENTS_LIMIT } from '@nutri/schemas';
+import { CLOCK } from '../../common/clock/clock';
 import {
   PatientsRepository,
   type PatientListRow,
@@ -9,6 +11,7 @@ import { PatientsService } from './patients.service';
 
 const CLINIC_ID = '00000000-0000-4000-8000-00000000000a';
 const PATIENT_ID = '00000000-0000-4000-8000-00000000000b';
+const NOW = new Date('2026-12-04T15:30:00.000Z');
 
 const row: PatientRow = {
   id: PATIENT_ID,
@@ -19,6 +22,7 @@ const row: PatientRow = {
   sex: 'female',
   phone: null,
   address: null,
+  lastViewedAt: null,
   createdAt: new Date('2026-01-01T10:00:00.000Z'),
   updatedAt: new Date('2026-01-02T10:00:00.000Z'),
   deletedAt: null,
@@ -38,6 +42,9 @@ describe('PatientsService', () => {
     findById: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    findRecentlyViewed: vi.fn(),
+    count: vi.fn(),
+    markViewed: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -46,6 +53,7 @@ describe('PatientsService', () => {
       providers: [
         PatientsService,
         { provide: PatientsRepository, useValue: repository },
+        { provide: CLOCK, useValue: { now: () => NOW } },
       ],
     }).compile();
     service = moduleRef.get(PatientsService);
@@ -157,5 +165,57 @@ describe('PatientsService', () => {
       id: PATIENT_ID,
     });
     expect(repository.create).toHaveBeenCalledWith(CLINIC_ID, input);
+  });
+
+  describe('recordView', () => {
+    it("records the view at the clock's time, scoped to the clinic", async () => {
+      repository.markViewed.mockResolvedValue(true);
+
+      await service.recordView(CLINIC_ID, PATIENT_ID);
+
+      expect(repository.markViewed).toHaveBeenCalledWith(
+        CLINIC_ID,
+        PATIENT_ID,
+        NOW,
+      );
+    });
+
+    it('answers 404 for a missing or foreign patient', async () => {
+      repository.markViewed.mockResolvedValue(false);
+
+      await expect(service.recordView(CLINIC_ID, PATIENT_ID)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  it('lists the recently viewed patients with only the home fields', async () => {
+    repository.findRecentlyViewed.mockResolvedValue([
+      { patient: row, lastConsultationDate: '2026-03-10' },
+    ]);
+
+    const result = await service.listRecentlyViewed(CLINIC_ID);
+
+    expect(repository.findRecentlyViewed).toHaveBeenCalledWith(
+      CLINIC_ID,
+      RECENT_PATIENTS_LIMIT,
+    );
+    expect(result).toEqual([
+      {
+        id: PATIENT_ID,
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        birthDate: '1990-05-10',
+        sex: 'female',
+        lastConsultationDate: '2026-03-10',
+      },
+    ]);
+  });
+
+  it('counts the patients of the clinic', async () => {
+    repository.count.mockResolvedValue(7);
+
+    await expect(service.count(CLINIC_ID)).resolves.toBe(7);
+    expect(repository.count).toHaveBeenCalledWith(CLINIC_ID);
   });
 });

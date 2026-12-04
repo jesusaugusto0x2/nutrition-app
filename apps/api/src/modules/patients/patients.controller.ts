@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -38,6 +40,20 @@ export class PatientsController {
     @Param() { patientId }: PatientParamsDto,
   ) {
     return this.patientsService.getById(clinicId, patientId);
+  }
+
+  /**
+   * The web calls this when a profile opens. A POST, not a side effect of
+   * the GET above: safe methods never change state (CsrfGuard), and the
+   * router prefetches the GET on hover, which is not a visit.
+   */
+  @Post(':patientId/views')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async recordView(
+    @CurrentClinic() clinicId: string,
+    @Param() { patientId }: PatientParamsDto,
+  ) {
+    await this.patientsService.recordView(clinicId, patientId);
   }
 
   @Post()
