@@ -88,6 +88,13 @@ Details worth knowing:
   (`apps/web/src/test-setup.ts`). The default 1 s failed the first render of a
   lazy route in CI and locally whenever `pnpm test` ran every project at once.
   A passing wait still returns as soon as it can.
+- **Web spec routers never show the pending component**
+  (`apps/web/src/test-setup.ts` mocks `createAppRouter` with
+  `defaultPendingMs: Infinity`). Otherwise a spec that ends while a navigation
+  is still loading leaves the router's pending timer armed; it fires after the
+  file finished and jsdom was torn down, and Vitest fails the run with
+  `ReferenceError: window is not defined` although every test passed (seen on
+  `main` after PR #111). A spec that needs the loading state must override it.
 - **`Generated files are committed`** runs after `Build` because the build
   regenerates committed files (`apps/web/src/routeTree.gen.ts`). Any change
   fails the step with an annotation on each file saying how to regenerate it.
