@@ -1,0 +1,16 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * `value`, updated only after it has stopped changing for `delayMs`. For
+ * search boxes: one request when the user pauses, not one per keystroke.
+ */
+export function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+
+  return debounced;
+}
