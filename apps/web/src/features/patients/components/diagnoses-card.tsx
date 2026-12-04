@@ -1,31 +1,45 @@
-import { Badge } from '@/components/ui/badge';
+import type { NutritionHistory } from '@nutri/schemas';
 import { t } from '@/i18n';
 
 /**
- * Diagnosis chips of the summary (spec §9.2). The data arrives with the
- * nutrition history (#87): until then the list is empty and nothing
- * renders — no placeholder, no errors.
+ * «Diagnósticos» of the summary (§9.2): the clinical and nutritional
+ * diagnoses written in the nutrition history (#88), each on its own row.
+ * They are free text, shown as written (the design's chips would need the
+ * text split, which free text cannot do reliably). Renders nothing until
+ * the history has a diagnosis.
  */
-export function DiagnosisChips({
-  diagnoses,
+export function DiagnosesCard({
+  history,
 }: {
-  diagnoses: readonly string[];
+  history: Pick<
+    NutritionHistory,
+    'clinicalDiagnosis' | 'nutritionalDiagnosis'
+  > | null;
 }) {
-  if (diagnoses.length === 0) {
+  const rows = [
+    [t.patients.summary.clinicalDiagnosis, history?.clinicalDiagnosis],
+    [t.patients.summary.nutritionalDiagnosis, history?.nutritionalDiagnosis],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+
+  if (rows.length === 0) {
     return null;
   }
   return (
-    <section aria-label={t.patients.summary.diagnoses}>
-      <h2 className="m-0 mb-2 text-lg font-semibold">
+    <section
+      aria-labelledby="summary-diagnoses"
+      className="flex flex-col gap-3 rounded-card border bg-surface px-6 py-5.5"
+    >
+      <h2 id="summary-diagnoses" className="m-0 text-section font-bold">
         {t.patients.summary.diagnoses}
       </h2>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-        {diagnoses.map((diagnosis) => (
-          <li key={diagnosis}>
-            <Badge tone="neutral">{diagnosis}</Badge>
-          </li>
+      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+        {rows.map(([label, text]) => (
+          <div key={label} className="contents">
+            <dt className="text-meta text-muted-foreground">{label}</dt>
+            <dd className="m-0 whitespace-pre-line">{text}</dd>
+          </div>
         ))}
-      </ul>
+      </dl>
     </section>
   );
 }
