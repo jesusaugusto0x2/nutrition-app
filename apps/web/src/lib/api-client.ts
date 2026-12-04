@@ -52,6 +52,13 @@ export const apiClient = {
     await request(path, z.unknown(), { method: 'DELETE' });
   },
 
+  put<TSchema extends z.ZodType>(path: string, body: unknown, schema: TSchema) {
+    return request(path, schema, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
   patch<TSchema extends z.ZodType>(
     path: string,
     body: unknown,

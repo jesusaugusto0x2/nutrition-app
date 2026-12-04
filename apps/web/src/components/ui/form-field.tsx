@@ -22,6 +22,8 @@ interface FormFieldProps {
   description?: ReactNode;
   /** Error message; set it only after a submit attempt. */
   error?: string;
+  /** Control id, when something else must point at it (e.g. `<output for>`). */
+  id?: string;
   className?: string;
   children: (control: FieldControlProps) => ReactNode;
 }
@@ -42,10 +44,12 @@ export function FormField({
   hint,
   description,
   error,
+  id: givenId,
   className,
   children,
 }: FormFieldProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = givenId ?? generatedId;
   const descriptionId = description ? `${id}-description` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy =
