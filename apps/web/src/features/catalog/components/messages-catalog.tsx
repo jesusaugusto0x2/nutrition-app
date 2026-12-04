@@ -17,13 +17,6 @@ import { CatalogRow, CatalogSection } from './catalog-section';
 
 const { components, samples } = catalog;
 
-const features = [
-  t.comingSoon.features.agenda,
-  t.comingSoon.features.mealPlan,
-  t.comingSoon.features.pdfReport,
-  t.comingSoon.features.whatsapp,
-];
-
 export function MessagesCatalog() {
   const [removed, setRemoved] = useState(true);
 
@@ -81,12 +74,12 @@ export function MessagesCatalog() {
       </CatalogSection>
       <CatalogSection id="coming-soon-card" title={components.comingSoonCard}>
         <div className="grid gap-5 md:grid-cols-2">
-          {features.map((feature, index) => (
+          {comingSoonItems.map((item) => (
             <ComingSoonCard
-              key={feature.title}
-              icon={comingSoonItems[index].icon}
-              title={feature.title}
-              description={feature.description}
+              key={item.feature}
+              icon={item.icon}
+              title={t.comingSoon.features[item.feature].title}
+              description={t.comingSoon.features[item.feature].description}
             />
           ))}
         </div>

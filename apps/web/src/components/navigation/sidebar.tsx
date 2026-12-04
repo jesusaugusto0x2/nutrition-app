@@ -33,7 +33,7 @@ export function Sidebar({
 }: {
   items?: readonly NavItem[];
   activeKey?: NavKey;
-  /** Route of the Próximamente screen, once it exists. */
+  /** Route of the Próximamente screen; without it the heading is text. */
   comingSoonTo?: LinkProps['to'];
   /** Who is signed in, with «Cerrar sesión». */
   account?: ReactNode;
@@ -62,7 +62,7 @@ export function Sidebar({
         {comingSoonTo ? (
           <Link
             to={comingSoonTo}
-            className="flex min-h-9 items-center px-3 text-[13px] font-bold tracking-[0.06em] text-muted-foreground uppercase no-underline hover:text-primary"
+            className="flex min-h-touch items-center rounded-nav px-3 text-[13px] font-bold tracking-[0.06em] text-muted-foreground uppercase no-underline hover:text-primary aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
           >
             {t.nav.comingSoon}
           </Link>
