@@ -8,8 +8,8 @@ import {
 } from './common.js';
 
 // Metric units only: kilograms, meters and centimeters.
-const weightKgSchema = z.number().positive().max(500);
-const heightMSchema = z.number().min(0.3).max(2.6);
+export const weightKgSchema = z.number().positive().max(500);
+export const heightMSchema = z.number().min(0.3).max(2.6);
 const centimetersSchema = z.number().positive().max(300);
 
 /** Consultation (visit) as returned by the clinic API. */
