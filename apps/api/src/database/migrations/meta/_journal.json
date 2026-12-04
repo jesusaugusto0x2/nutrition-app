@@ -29,6 +29,13 @@
       "when": 1796402279032,
       "tag": "0003_patient_last_viewed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796415728077,
+      "tag": "0004_nutrition_histories",
+      "breakpoints": true
     }
   ]
 }

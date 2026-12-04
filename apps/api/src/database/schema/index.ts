@@ -10,6 +10,7 @@ export * from './clinics';
 export * from './consultations';
 export * from './memberships';
 export * from './notes';
+export * from './nutrition-histories';
 export * from './patient-access';
 export * from './patients';
 export * from './users';
