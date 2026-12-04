@@ -86,6 +86,7 @@
     "@nestjs/serve-static": "^5.0.5",
     "@nestjs/throttler": "6.7.1",
     "@nutri/schemas": "workspace:*",
+    "@nutri/utils": "workspace:*",
     "argon2": "^0.45.1",
     "cookie-parser": "^1.4.7",
     "drizzle-orm": "0.45.4",

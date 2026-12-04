@@ -16,7 +16,11 @@ import { CLINIC_TIME_ZONE, calendarDateIn } from './common/clock/clinic-date';
 import { APP_CONFIG } from './config/app-config';
 import type { DatabaseConnection } from './database/client';
 import { DATABASE_CONNECTION } from './database/database.tokens';
-import { patients, sessions as sessionsTable } from './database/schema';
+import {
+  nutritionHistories,
+  patients,
+  sessions as sessionsTable,
+} from './database/schema';
 import {
   insertClinic,
   insertConsultation,
@@ -489,6 +493,49 @@ describe('AppModule', () => {
       );
 
       expect(response.status).toBe(404);
+    });
+
+    it("cannot read or write another clinic's nutrition history", async () => {
+      const { clinic, token } = await staffUser();
+      const own = await insertPatient(connection.db, clinic.id);
+      const other = await staffUser();
+      const foreign = await insertPatient(connection.db, other.clinic.id);
+      const body = JSON.stringify({
+        historyDate: '2026-03-10',
+        clinicalDiagnosis: 'Estreñimiento.',
+        antecedents: { stress: 'yes', lowBackPain: 'unanswered' },
+      });
+      const put = (id: string) =>
+        request(`clinic/patients/${id}/history`, token, {
+          method: 'PUT',
+          body,
+        });
+
+      const ownPut = await put(own.id);
+      const foreignPut = await put(foreign.id);
+      const ownGet = await request(`clinic/patients/${own.id}/history`, token);
+      const foreignGet = await request(
+        `clinic/patients/${foreign.id}/history`,
+        token,
+      );
+      const foreignRows = await connection.db
+        .select()
+        .from(nutritionHistories)
+        .where(eq(nutritionHistories.patientId, foreign.id));
+
+      expect(ownPut.status).toBe(200);
+      expect(foreignPut.status).toBe(404);
+      expect(foreignGet.status).toBe(404);
+      expect(foreignRows).toEqual([]);
+      const ownBody = await ownGet.json();
+      expect(ownBody).toMatchObject({
+        history: {
+          patientId: own.id,
+          clinicalDiagnosis: 'Estreñimiento.',
+          antecedents: { stress: 'yes', lowBackPain: 'unanswered' },
+        },
+      });
+      expect(JSON.stringify(ownBody)).not.toMatch(/clinicId|deletedAt/);
     });
   });
 

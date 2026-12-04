@@ -1,8 +1,14 @@
 import { Module } from '@nestjs/common';
+import { PatientsModule } from '../patients/patients.module';
+import { NutritionHistoryController } from './nutrition-history.controller';
+import { NutritionHistoryRepository } from './nutrition-history.repository';
+import { NutritionHistoryService } from './nutrition-history.service';
 
-// TODO(nutrition-history): Nutrition history questionnaires per patient
-// (eating habits, medical history, goals). Out of scope for the initial
-// scaffold. Follow the "How to add a new feature module" checklist in
-// CLAUDE.md; routes go under /api/clinic/patients/:patientId/....
-@Module({})
+/** One editable nutrition history per patient (§9.3, #87). */
+@Module({
+  imports: [PatientsModule],
+  controllers: [NutritionHistoryController],
+  providers: [NutritionHistoryRepository, NutritionHistoryService],
+  exports: [NutritionHistoryService],
+})
 export class NutritionHistoryModule {}

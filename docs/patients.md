@@ -266,6 +266,86 @@ change against the one before (§9.5).
   place that shows the notes of past consultations. Removing it needs a
   home for those notes first.
 
+## Nutrition history
+
+### Nutrition history data (#87)
+
+**Status: implemented (API).** One editable history per patient (§9.3), no
+versions: the design calls it «formulario editable». #88 builds the form.
+
+**Endpoints** (staff, `@ClinicAccess()`, 404 for another clinic's patient):
+
+| Method | Path                                      | Answer                                                       |
+| ------ | ----------------------------------------- | ------------------------------------------------------------ |
+| GET    | `/api/clinic/patients/:patientId/history` | `{ history: NutritionHistory \| null }` (null before saving) |
+| PUT    | `/api/clinic/patients/:patientId/history` | the saved `NutritionHistory`; creates or replaces it         |
+
+- **`GET` wraps the history** so «no history yet» (`history: null`, 200) is
+  never confused with a missing or foreign patient (404).
+- **`PUT` replaces the whole history.** A field left out is cleared, like
+  the form that always sends every field. Fields: `historyDate` (required,
+  not in the future, not before the birth date), initial `weightKg` and
+  `heightM` (optional, same limits as a consultation), `guide` («Guía»),
+  `clinicalDiagnosis`, `nutritionalDiagnosis`, `antecedents`,
+  `otherPathologies` (up to 30, trimmed, unique ignoring case) and
+  `observations`.
+- **BMI is not stored**: compute it from `weightKg` and `heightM` with
+  `@nutri/utils`, and read it with the minor note (`bmi.minor`) for patients
+  under 18.
+- **Personal data stays on the patient.** Name, address, phone, birth date
+  and sex in the design's «Datos personales» card are the patient's fields
+  (`PATCH /api/clinic/patients/:id`, #78); the history does not copy them.
+
+**Antecedents (shared catalog).**
+
+- **Keys** live in `antecedentKeySchema` (`@nutri/schemas`), in the form's
+  order: `hypertension` (HTA), `heartDisease`, `cholesterol`, `diabetes`,
+  `stress`, `triglycerides`, `insomnia`, `headache`, `allergies`,
+  `constipation`, `fluidRetention`, `lowBackPain`, `menstruation`,
+  `menopause`, `anxiety`, `gastritis`, `circulationProblems`. Labels are UI
+  text and belong in `es.ts` (#88).
+- **Answers are tri-state**: `yes`, `no` or `unanswered` (the form's second
+  tap). The table stores only `yes`/`no` in a jsonb map; a missing key is
+  unanswered. The response lists **every applicable key**, `unanswered`
+  included, so the form needs no defaults of its own.
+- **Conditional antecedents** (`ANTECEDENT_CONDITIONS` and
+  `applicableAntecedents` in `@nutri/utils`, shared by API and form), judged
+  by sex and age **on the history date**:
+  - `menstruation`: women from 9 years (earliest usual menarche).
+  - `menopause`: women from 40 years. The design's 33-year-old Laura does
+    not see it.
+
+  These ages are a product decision of this ticket; changing them is a
+  one-line change in `ANTECEDENT_CONDITIONS`.
+
+- **Non-applicable keys on `PUT`**: `yes`/`no` is **rejected** with 400
+  `VALIDATION_ERROR` and `details[].path` `antecedents.<key>`, so a form
+  bug or a stale form surfaces instead of storing an answer nobody sees.
+  `unanswered` is accepted and dropped, so a client may send every key it
+  knows.
+- **Answers that stop applying** (e.g. the patient's sex is corrected later)
+  stay in the row but leave the response; the next save drops them.
+
+**Storage** (`nutrition_histories`, migration `0004_nutrition_histories`):
+composite foreign key `(patient_id, clinic_id)` named
+`nutrition_histories_patient_clinic_fk` (the generated name passes
+Postgres's 63-byte limit), soft delete, and a partial unique index on
+`patient_id WHERE deleted_at IS NULL`. The `PUT` is one
+`INSERT … ON CONFLICT DO UPDATE` on that index, so two concurrent saves
+cannot create two histories; a soft-deleted history is kept and a new one
+starts on the next save. The update only touches a row of the caller's
+clinic (`setWhere`).
+
+**Isolation specs**: repository (read, insert and overwrite across clinics),
+service (404 propagates before any write) and HTTP (`app.module.spec`:
+another clinic's history answers 404 on `GET` and `PUT`, nothing is
+written, and no `clinicId`/`deletedAt` leaves the API).
+
+**For #88 and the summary:** the seed gives the first patient a history.
+The summary's diagnosis chips (#82) can read `clinicalDiagnosis` and
+`nutritionalDiagnosis`, which are free text: how to turn them into chips
+(whole text, or the «Sí» antecedents) is #88's call.
+
 ## Notes
 
 ### Internal patient notes (#80)
