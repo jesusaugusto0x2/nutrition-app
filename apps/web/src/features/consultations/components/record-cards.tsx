@@ -1,6 +1,5 @@
 import type { Consultation } from '@nutri/schemas';
-import { PencilIcon } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/i18n';
@@ -15,7 +14,11 @@ import {
 } from '../record-draft';
 import { buildRecordRows, type RecordRow, totalChanges } from '../records';
 import { ChangeText } from './change-text';
-import { draftBmi, type RecordsEditingProps } from './records-table';
+import {
+  draftBmi,
+  EditButton,
+  type RecordsEditingProps,
+} from './records-table';
 
 interface RecordCardsProps extends RecordsEditingProps {
   /** Every consultation of the patient, most recent first. */
@@ -34,6 +37,7 @@ export function RecordCards({
   editingId,
   onEdit,
   onSave,
+  editAction,
   className,
 }: RecordCardsProps) {
   const rows = buildRecordRows(consultations);
@@ -44,7 +48,10 @@ export function RecordCards({
     <ul className={cn('flex flex-col gap-3', className)}>
       {visible.map((row) => (
         <li key={row.consultation.id}>
-          {row.consultation.id === editingId ? (
+          {!editAction &&
+          onEdit &&
+          onSave &&
+          row.consultation.id === editingId ? (
             <EditingCard
               row={row}
               fallbackHeightM={fallbackHeight}
@@ -52,7 +59,19 @@ export function RecordCards({
               onSave={(values) => onSave(row.consultation.id, values)}
             />
           ) : (
-            <ReadingCard row={row} onEdit={() => onEdit(row.consultation.id)} />
+            <ReadingCard
+              row={row}
+              action={
+                editAction ? (
+                  editAction(row.consultation)
+                ) : (
+                  <EditButton
+                    date={row.consultation.date}
+                    onClick={() => onEdit?.(row.consultation.id)}
+                  />
+                )
+              }
+            />
           )}
         </li>
       ))}
@@ -76,21 +95,12 @@ function CardHeading({ row }: { row: RecordRow }) {
   );
 }
 
-function ReadingCard({ row, onEdit }: { row: RecordRow; onEdit: () => void }) {
+function ReadingCard({ row, action }: { row: RecordRow; action: ReactNode }) {
   return (
     <article className="flex flex-col gap-3.5 rounded-card border bg-surface p-4.5">
       <div className="flex items-start justify-between gap-3">
         <CardHeading row={row} />
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onEdit}
-          aria-label={t.consultations.editOf(formatDate(row.consultation.date))}
-          className="text-primary"
-        >
-          <PencilIcon aria-hidden className="size-4" />
-          {t.consultations.edit}
-        </Button>
+        {action}
       </div>
       <dl className="grid grid-cols-3 gap-x-2 gap-y-3">
         {row.cells.map(({ column, value, change }) => (

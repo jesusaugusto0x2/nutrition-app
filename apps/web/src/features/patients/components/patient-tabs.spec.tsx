@@ -97,22 +97,29 @@ describe('PatientProfileTabs', () => {
     ).toBeInTheDocument();
   });
 
-  it.each([
-    [t.profileTabs.history, t.profileTabs.comingSoon.history],
-    [t.profileTabs.measurements, t.profileTabs.comingSoon.measurements],
-  ])(
-    'shows a designed placeholder on %s until its ticket wires it in',
-    async (label, description) => {
-      stubProfileApi();
-      openApp(`/patients/${patient.id}`);
+  it('shows a designed placeholder on Historia nutricional until #88 wires it in', async () => {
+    stubProfileApi();
+    openApp(`/patients/${patient.id}`);
 
-      await screen.findByRole('heading', { name: t.consultations.latest });
-      fireEvent.click(screen.getByRole('tab', { name: label }));
+    await screen.findByRole('heading', { name: t.consultations.latest });
+    fireEvent.click(screen.getByRole('tab', { name: t.profileTabs.history }));
 
-      await screen.findByText(description);
-      expect(activeTab()).toHaveTextContent(label);
-    },
-  );
+    await screen.findByText(t.profileTabs.comingSoon.history);
+    expect(activeTab()).toHaveTextContent(t.profileTabs.history);
+  });
+
+  it('renders Control de medidas with the patient records', async () => {
+    stubProfileApi();
+    openApp(`/patients/${patient.id}`);
+
+    await screen.findByRole('heading', { name: t.consultations.latest });
+    fireEvent.click(
+      screen.getByRole('tab', { name: t.profileTabs.measurements }),
+    );
+
+    await screen.findByRole('heading', { name: t.consultations.records });
+    expect(activeTab()).toHaveTextContent(t.profileTabs.measurements);
+  });
 
   it('navigates the URL when a tab is picked', async () => {
     stubProfileApi();

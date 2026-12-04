@@ -79,7 +79,6 @@ export const es = {
     /** What a not-yet-wired tab will show; the badge says «Próximamente». */
     comingSoon: {
       history: 'Sus antecedentes y hábitos, en la ficha de anamnesis.',
-      measurements: 'La evolución de peso y medidas, consulta a consulta.',
       notes:
         'Anotaciones internas sobre el paciente, solo para el consultorio.',
     },
@@ -210,6 +209,18 @@ export const es = {
     today: 'Hoy',
     notFound: 'Consulta no encontrada',
     saveFailed: 'No pudimos guardar la consulta. Inténtalo de nuevo.',
+  },
+  /** Control de medidas tab (§9.5). */
+  measurementsTab: {
+    evolution: 'Evolución',
+    /** Accessible name of the metric chips on phones. */
+    metricPicker: 'Medida de la gráfica',
+    recordsHint:
+      'La más reciente primero. Bajo cada valor, el cambio frente a la consulta anterior.',
+    noMetricRecords: (metric: string) =>
+      `Aún no hay registros de ${metric.toLowerCase()} en las consultas.`,
+    empty:
+      'Aún no hay consultas de este paciente. Registra la primera para empezar el control de medidas.',
   },
   notes: {
     newNote: 'Nueva nota',

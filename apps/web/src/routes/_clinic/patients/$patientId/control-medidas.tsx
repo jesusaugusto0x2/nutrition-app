@@ -1,28 +1,25 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { RulerIcon } from 'lucide-react';
-import { ComingSoonCard } from '@/components/ui/empty-state';
+import { consultationsQueryOptions } from '@/features/consultations/api';
+import { MeasurementsTab } from '@/features/consultations/components/measurements-tab';
 import { PatientShell } from '@/features/patients/components/patient-shell';
-import { t } from '@/i18n';
 
 export const Route = createFileRoute(
   '/_clinic/patients/$patientId/control-medidas',
 )({
+  loader: ({ context, params }) =>
+    // The parent layout already validated the patient; here we add what
+    // Control de medidas renders.
+    context.queryClient.ensureQueryData(
+      consultationsQueryOptions(params.patientId),
+    ),
   component: MeasurementsPage,
 });
 
-/**
- * Control de medidas lands with its content in #83; until then the tab
- * shows a designed placeholder instead of a broken or blank screen.
- */
 function MeasurementsPage() {
   const { patientId } = Route.useParams();
   return (
     <PatientShell patientId={patientId} active="measurements">
-      <ComingSoonCard
-        icon={RulerIcon}
-        title={t.profileTabs.measurements}
-        description={t.profileTabs.comingSoon.measurements}
-      />
+      <MeasurementsTab patientId={patientId} />
     </PatientShell>
   );
 }

@@ -1,7 +1,7 @@
 import type { Consultation } from '@nutri/schemas';
 import { calculateBmi } from '@nutri/utils';
 import { PencilIcon } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/i18n';
@@ -24,12 +24,18 @@ import {
 import { buildRecordRows, type RecordRow, totalChanges } from '../records';
 import { ChangeText } from './change-text';
 
+/**
+ * How «Editar» works: either an inline correction (`editingId`, `onEdit`,
+ * `onSave`, as in the catalog) or `editAction`, which renders the button
+ * itself, e.g. a link to the consultation form. `editAction` wins.
+ */
 export interface RecordsEditingProps {
   /** Record being corrected, if any. */
-  editingId: string | null;
+  editingId?: string | null;
   /** Starts (id) or cancels (`null`) a correction. */
-  onEdit: (id: string | null) => void;
-  onSave: (id: string, values: RecordValues) => void;
+  onEdit?: (id: string | null) => void;
+  onSave?: (id: string, values: RecordValues) => void;
+  editAction?: (consultation: Consultation) => ReactNode;
 }
 
 interface RecordsTableProps extends RecordsEditingProps {
@@ -54,6 +60,7 @@ export function RecordsTable({
   editingId,
   onEdit,
   onSave,
+  editAction,
   className,
 }: RecordsTableProps) {
   const rows = buildRecordRows(consultations);
@@ -98,6 +105,9 @@ export function RecordsTable({
         </thead>
         <tbody>
           {visible.map((row) =>
+            !editAction &&
+            onEdit &&
+            onSave &&
             row.consultation.id === editingId ? (
               <EditingRow
                 key={row.consultation.id}
@@ -110,7 +120,16 @@ export function RecordsTable({
               <ReadingRow
                 key={row.consultation.id}
                 row={row}
-                onEdit={() => onEdit(row.consultation.id)}
+                action={
+                  editAction ? (
+                    editAction(row.consultation)
+                  ) : (
+                    <EditButton
+                      date={row.consultation.date}
+                      onClick={() => onEdit?.(row.consultation.id)}
+                    />
+                  )
+                }
               />
             ),
           )}
@@ -158,7 +177,30 @@ function rowTag(row: RecordRow): string | null {
   return null;
 }
 
-function ReadingRow({ row, onEdit }: { row: RecordRow; onEdit: () => void }) {
+/** «Editar» of the inline correction, shared with `RecordCards`. */
+export function EditButton({
+  date,
+  onClick,
+}: {
+  /** Consultation date `YYYY-MM-DD`, for the accessible name. */
+  date: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={onClick}
+      aria-label={t.consultations.editOf(formatDate(date))}
+      className="text-primary"
+    >
+      <PencilIcon aria-hidden className="size-4" />
+      {t.consultations.edit}
+    </Button>
+  );
+}
+
+function ReadingRow({ row, action }: { row: RecordRow; action: ReactNode }) {
   const date = formatDate(row.consultation.date);
   const tag = rowTag(row);
 
@@ -193,18 +235,7 @@ function ReadingRow({ row, onEdit }: { row: RecordRow; onEdit: () => void }) {
           </span>
         </td>
       ))}
-      <td className="text-right">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onEdit}
-          aria-label={t.consultations.editOf(date)}
-          className="text-primary"
-        >
-          <PencilIcon aria-hidden className="size-4" />
-          {t.consultations.edit}
-        </Button>
-      </td>
+      <td className="text-right">{action}</td>
     </tr>
   );
 }
