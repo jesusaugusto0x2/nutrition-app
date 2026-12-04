@@ -393,8 +393,8 @@ opened. The screen itself is #86.
   ticket said «set on getById», but CLAUDE.md §6 says a safe method never
   changes state (`CsrfGuard` lets `GET` through unchecked), and the router
   prefetches that `GET` when the pointer hovers a link
-  (`defaultPreload: 'intent'`), which is not a visit. The profile (#86 or
-  the profile layout) calls the `POST` once when it opens. The stamp keeps
+  (`defaultPreload: 'intent'`), which is not a visit. The web sends it from
+  the profile layout since #86 (see «Home screen» below). The stamp keeps
   `updated_at` unchanged: a view is not an edit of the patient's data.
 - **Today's consultations come in registration order** (`created_at`),
   since there is no hour. Each carries the weight change against the same
@@ -417,3 +417,42 @@ opened. The screen itself is #86.
 - The seed marks four patients as recently viewed, an hour apart, so the
   home has data locally; there are no consultations dated today in the
   seed (its latest visit is three days back).
+
+### Home screen (#86)
+
+**Status: implemented.** `/inicio` is the staff start screen (§7): signing
+in, `/` and the «Inicio» nav item all land there (`homePath()` returns
+`/inicio` for staff). Its loader fills `homeQueryOptions()`.
+
+- **The date is the API's `date`**, not the browser's: the heading
+  («Hoy · 04/10/2026») and «Consultas de hoy» come from the same answer, so
+  they never disagree around midnight. The greeting («Buenos días», «Buenas
+  tardes» from 12:00, «Buenas noches» from 19:00 until 05:00) follows the
+  device's hour (`features/home/greeting.ts`), which only changes words.
+- **Search reuses the list's server search** (`patientListQueryOptions(q)`,
+  #77/#90) with the same 300 ms debounce. Results appear under the field as
+  `PatientRow` `search` rows linking to each profile; no match shows the
+  designed empty state with «Nuevo paciente». The query is not kept in the
+  URL, like the patient list.
+- **Sections:** «Consultas de hoy» (count, then «58,4 kg · subió 1,3 kg»
+  per consultation; a first consultation shows only the weight) and
+  «Vistos recientemente» (avatar, age, last consultation) plus «Ver todos
+  los pacientes (N)». Both have designed empty states, never a blank
+  section. Phones stack one card per row; from `md` each section is a card
+  whose rows are divided by lines, two columns side by side, as designed.
+  The rows are the catalog's `PatientRow` (`today`, `recent`), restyled on
+  desktop by class, so no new spec component was needed.
+- **Not built, on purpose:** the consultation hour and type the design
+  shows (#118 decides whether the model grows them; `PatientRow` already
+  takes a `time`), and the phone's top bar with the brand: no other staff
+  screen has one, and the bottom bar already names the section.
+- **Recording views:** the `$patientId` layout calls
+  `useRecordPatientView`, which posts `.../views` once per visit to a
+  patient's area: moving between tabs and forms of the same patient keeps
+  the layout mounted and posts nothing more, and a ref absorbs Strict
+  Mode's second effect run. It runs from an effect, never a loader, so
+  hover preloads are not visits. A failed post is swallowed (the list just
+  misses that visit); a successful one invalidates the home query.
+- `PatientSummary.lastConsultation.weightKg` became nullable so
+  «Vistos recientemente», which only has a date, reuses the row without a
+  fake weight.
