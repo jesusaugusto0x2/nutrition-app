@@ -100,6 +100,26 @@ export const es = {
     centimeters: 'cm',
     bmi: 'kg/m²',
   },
+  home: {
+    greeting: {
+      morning: 'Buenos días',
+      afternoon: 'Buenas tardes',
+      evening: 'Buenas noches',
+    },
+    today: (date: string) => `Hoy · ${date}`,
+    search: 'Buscar paciente',
+    searchPlaceholder: 'Escriba el nombre del paciente',
+    searchResults: 'Resultados de la búsqueda',
+    todayTitle: 'Consultas de hoy',
+    todayCount: (count: number) =>
+      count === 1 ? '1 registrada' : `${count} registradas`,
+    todayHint: 'Cada consulta que guarde hoy aparece en esta lista.',
+    todayEmpty:
+      'Todavía no hay consultas registradas hoy. Cada consulta que guarde hoy aparece aquí.',
+    recentTitle: 'Vistos recientemente',
+    recentEmpty: 'Las fichas que abra aparecerán aquí para volver rápido.',
+    allPatients: (count: number) => `Ver todos los pacientes (${count})`,
+  },
   patients: {
     listTitle: 'Pacientes',
     empty: 'Aún no hay pacientes registrados.',

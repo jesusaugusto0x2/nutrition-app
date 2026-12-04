@@ -166,14 +166,14 @@ describe('OnboardingForm', () => {
     expect(bodiesOf(fetchMock, '/api/auth/onboarding')).toEqual([]);
   });
 
-  it('creates the clinic with the trimmed name and goes to the patients', async () => {
+  it('creates the clinic with the trimmed name and goes home', async () => {
     const fetchMock = stubApi();
     const { router } = await openOnboarding();
 
     submit('  Nutrición Rojas ');
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/patients');
+      expect(router.state.location.pathname).toBe('/inicio');
     });
     expect(bodiesOf(fetchMock, '/api/auth/onboarding')).toEqual([
       '{"clinicName":"Nutrición Rojas"}',

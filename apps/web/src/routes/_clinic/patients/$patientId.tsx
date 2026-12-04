@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 import { NotFoundState } from '@/components/not-found-state';
+import { useRecordPatientView } from '@/features/home/use-record-patient-view';
 import { patientQueryOptions } from '@/features/patients/api';
 import { t } from '@/i18n';
 import { ApiClientError } from '@/lib/api-client';
@@ -28,6 +29,12 @@ export const Route = createFileRoute('/_clinic/patients/$patientId')({
       throw error;
     }
   },
-  component: () => <Outlet />,
+  component: PatientLayout,
   notFoundComponent: () => <NotFoundState title={t.patients.notFound} />,
 });
+
+function PatientLayout() {
+  const { patientId } = Route.useParams();
+  useRecordPatientView(patientId);
+  return <Outlet />;
+}

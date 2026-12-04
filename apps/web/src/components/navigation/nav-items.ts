@@ -30,12 +30,9 @@ export interface ComingSoonItem {
   icon: LucideIcon;
 }
 
-/**
- * Main destinations. Inicio points at `/`, which redirects to Pacientes
- * until the home screen exists.
- */
+/** Main destinations. */
 export const mainNavItems: readonly NavItem[] = [
-  { key: 'home', label: t.nav.home, icon: HouseIcon, to: '/' },
+  { key: 'home', label: t.nav.home, icon: HouseIcon, to: '/inicio' },
   { key: 'patients', label: t.nav.patients, icon: UsersIcon, to: '/patients' },
 ];
 

@@ -298,7 +298,7 @@ describe('LoginForm', () => {
     submit();
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/patients');
+      expect(router.state.location.pathname).toBe('/inicio');
     });
   });
 
@@ -480,7 +480,7 @@ describe('LoginForm', () => {
     fireEvent.click(submitButton());
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/patients');
+      expect(router.state.location.pathname).toBe('/inicio');
     });
   });
 });
