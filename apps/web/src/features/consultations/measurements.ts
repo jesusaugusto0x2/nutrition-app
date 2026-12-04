@@ -1,10 +1,10 @@
 import type { Consultation } from '@nutri/schemas';
-import { calculateBmi } from '@nutri/utils';
+import { calculateBmi, type MeasureKey } from '@nutri/utils';
 import { t } from '@/i18n';
 import { type Quantity, unitOf } from '@/lib/format';
 
 /** Measurement fields the user records in every consultation. */
-export type MeasureKey = 'weightKg' | 'armCm' | 'waistCm' | 'legCm' | 'hipCm';
+export type { MeasureKey };
 
 export interface MeasureColumn {
   key: MeasureKey | 'bmi';
