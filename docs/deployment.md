@@ -418,12 +418,12 @@ deploys.
 
 ## Railway service
 
-**Status (#40): configuration written, not applied yet.** The service exists
-but still has Railway's defaults (Railpack, no Wait for CI, no domain, no
-variables); every merge since the repository was connected built with
-Railpack and crashed, without a public URL, so nothing was ever exposed.
-[Runbook: first deploy](#runbook-first-deploy) lists what is left, in order,
-and [Service record](#service-record) what has been done.
+**Status (#40): done; serving production since 2026-11-13.** The IaC file
+was applied on the merge of #70, and every merge to `main` that passes CI
+deploys through "Wait for CI" and runs pending migrations first.
+[Runbook: first deploy](#runbook-first-deploy) is kept as the record of how
+the service was brought up, and [Service record](#service-record) lists what
+was done and when.
 
 ### What is set up
 
@@ -648,6 +648,10 @@ Names and dates only.
   run on the commit finished at 01:11:43Z. **Deploy Latest Commit:** not used
   yet; whether a manual deploy waits for CI stays open (Railway's docs do
   not say).
+- **First schema change after go-live: 2026-11-27.** The merge of #112
+  added migration `0002` (`patient_notes`) and its pre-deploy applied it
+  with no manual step; on 2026-12-04 the production database lists the
+  table, and the deploy of #115 (2026-12-01) is the live one.
 
 ## Domain and HTTPS
 

@@ -9,3 +9,24 @@ import '@testing-library/jest-dom/vitest';
  * as soon as it can, so a longer limit only slows down failures.
  */
 configure({ asyncUtilTimeout: 5000 });
+
+/*
+ * Routers in specs never show the pending component. While a navigation
+ * loads, the router arms a `defaultPendingMs` timer to show it; a spec that
+ * ends before the load settles leaves that timer behind, and when it fires
+ * after the file has finished, React touches a `window` jsdom already tore
+ * down. Every test passes, but Vitest reports the unhandled rejection
+ * ("window is not defined") and fails the run. `Infinity` is the router's own
+ * "never show it", which arms no timer. No spec asserts the loading state.
+ */
+vi.mock('@/app/router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/router')>();
+  return {
+    ...actual,
+    createAppRouter: (...args: Parameters<typeof actual.createAppRouter>) => {
+      const router = actual.createAppRouter(...args);
+      router.update({ ...router.options, defaultPendingMs: Infinity });
+      return router;
+    },
+  };
+});
