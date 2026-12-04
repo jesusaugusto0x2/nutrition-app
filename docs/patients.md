@@ -173,10 +173,10 @@ latest consultation and the (future) diagnosis chips.
   only entry point to edit a past consultation until Control de medidas
   (#83) ships the same per-record edit links; removing it earlier would
   break that flow.
-- **Two intentional slots render nothing yet**: `DiagnosisChips` (data
-  arrives with the history, #87) and `PortalAccessSlot` (#92, the portal
-  access card drop-in). An empty list means no chips and no errors —
-  there is no placeholder.
+- **Diagnoses come from the nutrition history (#88).** `DiagnosesCard`
+  shows «Clínico» and «Nutricional» rows with the history's free text and
+  renders nothing until one is written. `PortalAccessSlot` (#92, the portal
+  access card drop-in) still renders nothing.
 - **No consultations → designed empty state** with a «Nueva consulta»
   action; the chart falls back to `SinglePoint` with one consultation.
 - Reminder for specs: web tests resolve `@nutri/utils` from its built
@@ -342,9 +342,44 @@ another clinic's history answers 404 on `GET` and `PUT`, nothing is
 written, and no `clinicId`/`deletedAt` leaves the API).
 
 **For #88 and the summary:** the seed gives the first patient a history.
-The summary's diagnosis chips (#82) can read `clinicalDiagnosis` and
-`nutritionalDiagnosis`, which are free text: how to turn them into chips
-(whole text, or the «Sí» antecedents) is #88's call.
+The summary shows `clinicalDiagnosis` and
+`nutritionalDiagnosis` as written (#88, «Nutrition history form»).
+
+### Nutrition history form (#88)
+
+**Status: implemented.** `/patients/$patientId/historia` is the §9.3 form
+(boards `Historia-Laura-movil` and `-escritorio`). Saving `PUT`s the whole
+history and stays on the tab with «Historia nutricional guardada.».
+
+- **React Hook Form + `zodResolver`** over `historyFormSchema(patient)`
+  (`features/nutrition-history/history-form-schema.ts`), which extends the
+  shared `upsertNutritionHistorySchema`: date, weight and height arrive as
+  typed text (`lib/parse`) and leave as API values; the date must be
+  readable, not future and not before the birth date.
+- **Personal data is not editable here.** The design repeats name,
+  address, phone, birth date and sex as inputs, but they are the patient's
+  fields: the form shows the age on the history date (computed) and the
+  sex, and a line points to «Editar» in the profile (#78). The patient
+  frame above the tabs already shows the rest.
+- **Antecedents** list only the keys that apply on the typed history date
+  (`visibleAntecedents`, reusing `applicableAntecedents`), with the
+  «X respondidos · Y sin responder» counter and the note «No se muestra
+  «Menopausia»…» for hidden ones. The body sends only `yes`/`no` answers of
+  applicable keys (`answersToSend`), so an answer left behind by a date
+  change never reaches the API, which would reject it.
+- **Other pathologies**: «Agregar otra patología» opens a name field;
+  blank, repeated (ignoring case, like the API) or over 30 is refused in
+  Spanish before saving; each row has «Quitar».
+- **BMI** is live from weight and height (`BmiResult`), with the minor note
+  judged on the history date.
+- **Save button**: in the header and at the end on wider screens, the
+  sticky `SaveBar` on phones (spec 36), as designed.
+- **Summary diagnoses**: the design shows clinical diagnoses as chips,
+  but the history stores free text («Estreñimiento y ansiedad.»), and
+  splitting it would guess. `DiagnosesCard` shows each diagnosis as
+  written; chips need a structured field first.
+- `FormField` gained an optional `id`, so `<output for>` (age, BMI) can
+  point at the fields it is computed from.
 
 ## Notes
 
