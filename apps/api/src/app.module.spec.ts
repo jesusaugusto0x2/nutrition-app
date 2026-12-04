@@ -12,6 +12,7 @@ import { SessionsService } from './auth/sessions/sessions.service';
 import { CurrentUser } from './common/decorators/current-user.decorator';
 import { PortalAccess } from './common/decorators/portal-access.decorator';
 import { PortalPatientIds } from './common/decorators/portal-patient-ids.decorator';
+import { CLINIC_TIME_ZONE, calendarDateIn } from './common/clock/clinic-date';
 import { APP_CONFIG } from './config/app-config';
 import type { DatabaseConnection } from './database/client';
 import { DATABASE_CONNECTION } from './database/database.tokens';
@@ -147,6 +148,7 @@ describe('AppModule', () => {
     it('answers 401 on every clinic route shape', async () => {
       const statuses = await Promise.all([
         request(`clinic/patients/${UNKNOWN_ID}`).then((r) => r.status),
+        request('clinic/home').then((r) => r.status),
         request(`clinic/patients/${UNKNOWN_ID}/consultations`).then(
           (r) => r.status,
         ),
@@ -156,7 +158,7 @@ describe('AppModule', () => {
         }).then((r) => r.status),
       ]);
 
-      expect(statuses).toEqual([401, 401, 401]);
+      expect(statuses).toEqual([401, 401, 401, 401]);
     });
 
     it('answers 401 on a route with no access decorator', async () => {
@@ -404,6 +406,75 @@ describe('AppModule', () => {
 
       expect(response.status).toBe(404);
       expect(row.firstName).toBe('Original');
+    });
+
+    it("records a view of the clinic's own patient only", async () => {
+      const { clinic, token } = await staffUser();
+      const own = await insertPatient(connection.db, clinic.id);
+      const other = await staffUser();
+      const foreign = await insertPatient(connection.db, other.clinic.id);
+
+      const ownResponse = await request(
+        `clinic/patients/${own.id}/views`,
+        token,
+        { method: 'POST' },
+      );
+      const foreignResponse = await request(
+        `clinic/patients/${foreign.id}/views`,
+        token,
+        { method: 'POST' },
+      );
+      const viewedAt = async (id: string) => {
+        const [row] = await connection.db
+          .select({ lastViewedAt: patients.lastViewedAt })
+          .from(patients)
+          .where(eq(patients.id, id));
+        return row.lastViewedAt;
+      };
+
+      expect(ownResponse.status).toBe(204);
+      expect(foreignResponse.status).toBe(404);
+      await expect(viewedAt(own.id)).resolves.toBeInstanceOf(Date);
+      await expect(viewedAt(foreign.id)).resolves.toBeNull();
+    });
+
+    it("never shows another clinic's data on the home screen", async () => {
+      const today = calendarDateIn(CLINIC_TIME_ZONE, new Date());
+      const viewedAt = new Date();
+      const { clinic, token } = await staffUser();
+      const own = await insertPatient(connection.db, clinic.id, {
+        lastViewedAt: viewedAt,
+      });
+      const ownConsultation = await insertConsultation(
+        connection.db,
+        clinic.id,
+        own.id,
+        { date: today },
+      );
+      const other = await staffUser();
+      const foreign = await insertPatient(connection.db, other.clinic.id, {
+        lastViewedAt: viewedAt,
+      });
+      await insertConsultation(connection.db, other.clinic.id, foreign.id, {
+        date: today,
+      });
+
+      const response = await request('clinic/home', token);
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({
+        date: today,
+        todayCount: 1,
+        patientCount: 1,
+        todayConsultations: [
+          { id: ownConsultation.id, patient: { id: own.id } },
+        ],
+        recentPatients: [{ id: own.id }],
+      });
+      expect(JSON.stringify(body)).not.toMatch(
+        /clinicId|deletedAt|lastViewedAt/,
+      );
     });
 
     it("cannot read another clinic's consultations", async () => {

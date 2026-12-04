@@ -37,6 +37,7 @@ describe('ConsultationsService', () => {
     create: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
+    findOnDate: vi.fn(),
   };
   const patientsService = { assertExists: vi.fn() };
 
@@ -183,5 +184,30 @@ describe('ConsultationsService', () => {
       service.softDelete(CLINIC_ID, PATIENT_ID, CONSULTATION_ID),
     ).rejects.toThrow(NotFoundException);
     expect(repository.softDelete).not.toHaveBeenCalled();
+  });
+
+  it("lists the day's consultations with the rounded weight change", async () => {
+    const patient = {
+      id: PATIENT_ID,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      birthDate: '1990-05-10',
+      sex: 'female' as const,
+    };
+    repository.findOnDate.mockResolvedValue([
+      { id: CONSULTATION_ID, weightKg: 69.5, previousWeightKg: 70.05, patient },
+      { id: CONSULTATION_ID, weightKg: 58.4, previousWeightKg: null, patient },
+    ]);
+
+    const result = await service.listOnDate(CLINIC_ID, '2026-12-04');
+
+    expect(repository.findOnDate).toHaveBeenCalledWith(CLINIC_ID, '2026-12-04');
+    expect(result.map((item) => item.weightChangeKg)).toEqual([-0.55, null]);
+    expect(result[0]).toEqual({
+      id: CONSULTATION_ID,
+      patient,
+      weightKg: 69.5,
+      weightChangeKg: -0.55,
+    });
   });
 });

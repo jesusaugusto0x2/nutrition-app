@@ -161,6 +161,8 @@ const PATIENTS: PatientProfile[] = [
 // Small deterministic variation so trends do not look perfectly linear.
 const NOISE = [0, 0.3, -0.2, 0.1];
 const DAYS_BETWEEN_VISITS = 30;
+// How many seed patients start as recently viewed on the home screen.
+const RECENTLY_VIEWED = 4;
 
 function round(value: number, decimals: number): number {
   const factor = 10 ** decimals;
@@ -211,7 +213,7 @@ async function seed(db: Database): Promise<void> {
       role: 'owner',
     });
 
-    for (const profile of PATIENTS) {
+    for (const [index, profile] of PATIENTS.entries()) {
       const [patient] = await tx
         .insert(patients)
         .values({
@@ -222,6 +224,12 @@ async function seed(db: Database): Promise<void> {
           sex: profile.sex,
           phone: profile.phone,
           address: profile.address,
+          // The first patients count as recently viewed, an hour apart, so
+          // the home screen has a «Vistos recientemente» list locally.
+          lastViewedAt:
+            index < RECENTLY_VIEWED
+              ? new Date(Date.now() - (index + 1) * 60 * 60 * 1000)
+              : null,
         })
         .returning({ id: patients.id });
 

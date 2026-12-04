@@ -4,7 +4,17 @@ import type {
   PatientListQuery,
   UpdatePatientInput,
 } from '@nutri/schemas';
-import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  isNotNull,
+  isNull,
+  sql,
+} from 'drizzle-orm';
 import type { Database } from '../../database/client';
 import { DATABASE } from '../../database/database.tokens';
 import { consultations, patients } from '../../database/schema';
@@ -16,6 +26,11 @@ export type PatientListRow = {
   lastConsultationDate: string | null;
   currentWeight: number | null;
   previousWeight: number | null;
+};
+
+export type RecentPatientRow = {
+  patient: PatientRow;
+  lastConsultationDate: string | null;
 };
 
 // Spanish accents folded to their base letters, applied in SQL with
@@ -57,12 +72,7 @@ export class PatientsRepository {
     const enriched = this.db
       .select({
         ...getTableColumns(patients),
-        lastConsultationDate: sql<
-          string | null
-        >`(select c.date::text from ${consultations} c
-          where c.patient_id = patients.id and c.clinic_id = patients.clinic_id
-            and c.deleted_at is null
-          order by c.date desc, c.created_at desc limit 1)`.as(
+        lastConsultationDate: latestConsultationDate().as(
           'last_consultation_date',
         ),
         currentWeight: latestWeight(0).as('current_weight'),
@@ -107,6 +117,55 @@ export class PatientsRepository {
     );
   }
 
+  /**
+   * The clinic's patients whose profile was opened, most recent view first,
+   * with the date of their latest consultation.
+   */
+  async findRecentlyViewed(
+    clinicId: string,
+    limit: number,
+  ): Promise<RecentPatientRow[]> {
+    const rows = await this.db
+      .select({
+        ...getTableColumns(patients),
+        lastConsultationDate: latestConsultationDate(),
+      })
+      .from(patients)
+      .where(and(activeInClinic(clinicId), isNotNull(patients.lastViewedAt)))
+      .orderBy(desc(patients.lastViewedAt))
+      .limit(limit);
+    return rows.map(({ lastConsultationDate, ...patient }) => ({
+      patient,
+      lastConsultationDate,
+    }));
+  }
+
+  async count(clinicId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(patients)
+      .where(activeInClinic(clinicId));
+    return row.total;
+  }
+
+  /**
+   * Records that the profile was opened. `updated_at` keeps its value: a view
+   * is not an edit of the patient's data. Returns false when the patient does
+   * not exist, is deleted or belongs to another clinic.
+   */
+  async markViewed(
+    clinicId: string,
+    patientId: string,
+    viewedAt: Date,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .update(patients)
+      .set({ lastViewedAt: viewedAt, updatedAt: sql`${patients.updatedAt}` })
+      .where(and(activeInClinic(clinicId), eq(patients.id, patientId)))
+      .returning({ id: patients.id });
+    return rows.length > 0;
+  }
+
   async findById(
     clinicId: string,
     patientId: string,
@@ -142,6 +201,19 @@ export class PatientsRepository {
       .returning();
     return row;
   }
+}
+
+/**
+ * Date of the patient's latest non-deleted consultation as `YYYY-MM-DD`, for
+ * a query over `patients`. The correlation names the table on purpose: drizzle
+ * renders an interpolated column unqualified, which the subquery would
+ * resolve against consultations itself.
+ */
+function latestConsultationDate() {
+  return sql<string | null>`(select c.date::text from ${consultations} c
+    where c.patient_id = patients.id and c.clinic_id = patients.clinic_id
+      and c.deleted_at is null
+    order by c.date desc, c.created_at desc limit 1)`;
 }
 
 function activeInClinic(clinicId: string) {

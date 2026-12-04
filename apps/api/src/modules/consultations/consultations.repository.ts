@@ -3,13 +3,23 @@ import type {
   CreateConsultationInput,
   UpdateConsultationInput,
 } from '@nutri/schemas';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client';
 import { DATABASE } from '../../database/database.tokens';
-import { consultations } from '../../database/schema';
+import { consultations, patients } from '../../database/schema';
 import type { Transaction } from '../../database/transaction-runner';
 
 export type ConsultationRow = typeof consultations.$inferSelect;
+
+export type DayConsultationRow = {
+  id: string;
+  weightKg: number;
+  previousWeightKg: number | null;
+  patient: Pick<
+    typeof patients.$inferSelect,
+    'id' | 'firstName' | 'lastName' | 'birthDate' | 'sex'
+  >;
+};
 
 /**
  * Data access for consultations. Every query is scoped to a clinic and
@@ -35,6 +45,60 @@ export class ConsultationsRepository {
         ),
       )
       .orderBy(desc(consultations.date), desc(consultations.createdAt));
+  }
+
+  /**
+   * The clinic's consultations on one calendar date, in the order they were
+   * registered, each with the weight of the same patient's previous
+   * consultation. Consultations of deleted patients do not count.
+   */
+  async findOnDate(
+    clinicId: string,
+    date: string,
+  ): Promise<DayConsultationRow[]> {
+    // "Previous" is the latest earlier consultation by (date, created_at),
+    // the same order as the patient's list. The correlation names the table
+    // on purpose: drizzle renders an interpolated column unqualified, which
+    // the subquery would resolve against its own alias.
+    const previousWeightKg = sql<number | null>`(
+      select p.weight_kg::float8 from ${consultations} p
+      where p.patient_id = consultations.patient_id
+        and p.clinic_id = consultations.clinic_id
+        and p.deleted_at is null
+        and (p.date, p.created_at) < (consultations.date, consultations.created_at)
+      order by p.date desc, p.created_at desc
+      limit 1
+    )`;
+    return this.db
+      .select({
+        id: consultations.id,
+        weightKg: consultations.weightKg,
+        previousWeightKg,
+        patient: {
+          id: patients.id,
+          firstName: patients.firstName,
+          lastName: patients.lastName,
+          birthDate: patients.birthDate,
+          sex: patients.sex,
+        },
+      })
+      .from(consultations)
+      .innerJoin(
+        patients,
+        and(
+          eq(patients.id, consultations.patientId),
+          eq(patients.clinicId, consultations.clinicId),
+        ),
+      )
+      .where(
+        and(
+          eq(consultations.clinicId, clinicId),
+          eq(consultations.date, date),
+          isNull(consultations.deletedAt),
+          isNull(patients.deletedAt),
+        ),
+      )
+      .orderBy(asc(consultations.createdAt));
   }
 
   async create(

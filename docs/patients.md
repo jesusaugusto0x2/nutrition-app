@@ -354,3 +354,66 @@ themselves are not built.
 - **Nothing on the screen is actionable.** The cards are articles with a
   «Próximamente» badge; there are no buttons or links that do nothing
   (spec covered).
+
+## Home
+
+### Home data (#85)
+
+**Status: implemented (API).** `GET /api/clinic/home` returns
+`homeSchema`: `date` (the clinic's «today»), `todayConsultations`,
+`todayCount`, `recentPatients` and `patientCount`. `POST
+/api/clinic/patients/:patientId/views` (204) records that a profile was
+opened. The screen itself is #86.
+
+- **«Today» is the calendar date in `America/Caracas`**
+  (`CLINIC_TIME_ZONE` in `apps/api/src/common/clock/clinic-date.ts`),
+  computed with `Intl` from the injected clock. `consultations.date` is a
+  calendar date with no time, so «today» has to be a date in some zone, and
+  UTC is wrong for four hours every evening: at 21:00 in Caracas it is
+  already the next day in UTC, and the evening's consultations would
+  vanish from the list. Clinics have no time zone column yet and every
+  clinic is in Venezuela (UTC−4 all year, no daylight saving). When a
+  clinic in another zone arrives, the zone becomes a column on `clinics`
+  and this constant its default. The response carries `date`, so the
+  screen shows the same day the server used instead of computing its own.
+  Rejected: letting the browser send its date. It is simpler today but
+  puts a business rule in every client, and a misconfigured device clock
+  would show the wrong day's list.
+- **Known gap:** the «not in the future» rule on consultation dates
+  (`notInFutureDateSchema`) still compares with the UTC date, so between
+  20:00 and 24:00 in Caracas a consultation dated «tomorrow» passes. It is
+  out of this ticket's scope; align it with `CLINIC_TIME_ZONE` when the
+  shared schemas get a time zone notion.
+- **Recently viewed = `patients.last_viewed_at`** (decided 2026-11-20; an
+  events/audit table is a later expansion, explicitly out of scope). The
+  list is the latest `RECENT_PATIENTS_LIMIT` (4, the design's count)
+  patients with a view, newest first, each with the date of their latest
+  non-deleted consultation. Patients never opened are not listed.
+- **A view is recorded by a `POST`, not by `GET /patients/:id`.** The
+  ticket said «set on getById», but CLAUDE.md §6 says a safe method never
+  changes state (`CsrfGuard` lets `GET` through unchecked), and the router
+  prefetches that `GET` when the pointer hovers a link
+  (`defaultPreload: 'intent'`), which is not a visit. The profile (#86 or
+  the profile layout) calls the `POST` once when it opens. The stamp keeps
+  `updated_at` unchanged: a view is not an edit of the patient's data.
+- **Today's consultations come in registration order** (`created_at`),
+  since there is no hour. Each carries the weight change against the same
+  patient's previous non-deleted consultation by `(date, created_at)`: a
+  second consultation on the same day compares with the first one. A first
+  consultation has `weightChangeKg: null`, not `0`, so the screen can tell
+  «first visit» from «no change». The change is rounded to two decimals in
+  the mapper (same float-leak reason as the list's trend, #77).
+  Consultations of soft-deleted patients do not count.
+- **Hour and type are not in the model.** The design shows «09:15 ·
+  Control»; inventing them is out of scope here. #118 holds that product
+  decision, and the payload has room to grow if it is approved.
+- **Own module (`modules/home`), no repository.** It owns no data: the
+  service reads through `PatientsService` and `ConsultationsService`, as
+  cross-module access must (CLAUDE.md §5). The queries live in the
+  repositories that own each table, scoped by `clinicId` with
+  `deleted_at IS NULL`; the HTTP spec proves a second clinic's patients,
+  views and consultations never reach the payload.
+- `patientCount` feeds «Ver todos los pacientes (N)» on desktop.
+- The seed marks four patients as recently viewed, an hour apart, so the
+  home has data locally; there are no consultations dated today in the
+  seed (its latest visit is three days back).

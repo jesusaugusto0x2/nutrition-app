@@ -1,5 +1,13 @@
-import type { Patient, PatientListItem } from '@nutri/schemas';
-import type { PatientListRow, PatientRow } from './patients.repository';
+import type {
+  HomeRecentPatient,
+  Patient,
+  PatientListItem,
+} from '@nutri/schemas';
+import type {
+  PatientListRow,
+  PatientRow,
+  RecentPatientRow,
+} from './patients.repository';
 
 /** Maps a database row to the API shape. Internal columns are not exposed. */
 export function toPatient(row: PatientRow): Patient {
@@ -32,5 +40,18 @@ export function toPatientListItem(row: PatientListRow): PatientListItem {
       currentWeight !== null && previousWeight !== null
         ? Math.round((currentWeight - previousWeight) * 100) / 100
         : null,
+  };
+}
+
+/** A recently viewed patient for the home screen. */
+export function toHomeRecentPatient(row: RecentPatientRow): HomeRecentPatient {
+  const { id, firstName, lastName, birthDate, sex } = row.patient;
+  return {
+    id,
+    firstName,
+    lastName,
+    birthDate,
+    sex,
+    lastConsultationDate: row.lastConsultationDate,
   };
 }
