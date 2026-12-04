@@ -204,4 +204,96 @@ describe('SummaryTab', () => {
       screen.queryByText(t.patients.summary.diagnoses),
     ).not.toBeInTheDocument();
   });
+
+  describe('measurements card', () => {
+    function measured(
+      id: string,
+      date: string,
+      measures: Partial<Consultation>,
+    ): Consultation {
+      return {
+        ...makeConsultation(
+          `00000000-0000-4000-8000-00000000000${id}`,
+          date,
+          70,
+        ),
+        ...measures,
+      };
+    }
+
+    async function measuresCard() {
+      return within(
+        await screen.findByRole('region', {
+          name: /^Medidas/,
+        }),
+      );
+    }
+
+    it('shows the total change of each measurement since the first consultation', async () => {
+      stubSummaryApi([
+        measured('2', '2026-06-02', {
+          waistCm: 85,
+          hipCm: 100,
+          armCm: 29,
+          legCm: 56,
+        }),
+        measured('1', '2026-03-10', {
+          waistCm: 92,
+          hipCm: 104,
+          armCm: 31,
+          legCm: 58,
+        }),
+      ]);
+      openApp(`/patients/${patient.id}`);
+
+      const card = await measuresCard();
+      expect(
+        card.getByText(t.patients.summary.measures.since('10/03/2026')),
+      ).toBeInTheDocument();
+      // Phone rows and desktop cells render the same values.
+      expect(card.getAllByText('−7 cm')).toHaveLength(2);
+      expect(card.getAllByText('de 92 a 85 cm')).toHaveLength(2);
+      expect(card.getAllByText('de 104 a 100 cm')).toHaveLength(2);
+    });
+
+    it('handles measurements recorded in only some consultations', async () => {
+      stubSummaryApi([
+        measured('3', '2026-06-02', { waistCm: 85, armCm: 29, legCm: 56 }),
+        measured('2', '2026-04-07', { legCm: 58 }),
+        measured('1', '2026-03-10', { waistCm: 92 }),
+      ]);
+      openApp(`/patients/${patient.id}`);
+
+      const card = await measuresCard();
+      expect(
+        card.getAllByText('de 58 a 56 cm · desde el 07/04/2026'),
+      ).toHaveLength(2);
+      expect(
+        card.getAllByText(
+          t.patients.summary.measures.onlyOne('29 cm', '02/06/2026'),
+        ),
+      ).toHaveLength(2);
+      expect(
+        card.getByText(t.patients.summary.measures.needsAnother),
+      ).toBeInTheDocument();
+      // Hip was never recorded.
+      expect(card.queryByText(t.consultations.hip)).not.toBeInTheDocument();
+    });
+
+    it('does not render without any measurement', async () => {
+      stubSummaryApi([
+        makeConsultation(
+          '00000000-0000-4000-8000-000000000001',
+          '2026-09-01',
+          70,
+        ),
+      ]);
+      openApp(`/patients/${patient.id}`);
+
+      await screen.findByText(t.patients.summary.initialWeight);
+      expect(
+        screen.queryByRole('region', { name: /^Medidas/ }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });
