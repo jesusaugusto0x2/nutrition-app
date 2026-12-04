@@ -1,4 +1,4 @@
-import type { AuthMe, Patient } from '@nutri/schemas';
+import type { AuthMe, PatientListItem } from '@nutri/schemas';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -36,7 +36,7 @@ const portalUser: AuthMe = {
     },
   ],
 };
-const patient: Patient = {
+const patient: PatientListItem = {
   id: '00000000-0000-4000-8000-000000000003',
   firstName: 'Paciente',
   lastName: 'Secreto',
@@ -46,6 +46,9 @@ const patient: Patient = {
   address: null,
   createdAt: '2026-01-01T10:00:00.000Z',
   updatedAt: '2026-01-01T10:00:00.000Z',
+  lastConsultation: null,
+  currentWeight: null,
+  trendWeightKg: null,
 };
 
 function json(status: number, body: unknown) {
@@ -115,7 +118,7 @@ describe('signed-in account', () => {
 
   it('signs out from the sidebar, clearing cached data, and goes to the login page', async () => {
     const { queryClient, router } = renderApp('/patients', { me: staff });
-    await screen.findByText(/Secreto/);
+    await screen.findAllByText(/Secreto/);
     const { sidebar } = await navigations();
 
     await click(
@@ -126,7 +129,9 @@ describe('signed-in account', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
     await waitFor(() => {
-      expect(queryClient.getQueryData(['patients'])).toBeUndefined();
+      expect(queryClient.getQueriesData({ queryKey: ['patients'] })).toEqual(
+        [],
+      );
     });
     expect(queryClient.getQueryData(authKeys.me)).toBeNull();
     expect(screen.queryByText(/Secreto/)).not.toBeInTheDocument();
@@ -153,7 +158,7 @@ describe('signed-in account', () => {
       me: staff,
       signOutStatus: 500,
     });
-    await screen.findByText(/Secreto/);
+    await screen.findAllByText(/Secreto/);
     const { sidebar } = await navigations();
 
     await click(

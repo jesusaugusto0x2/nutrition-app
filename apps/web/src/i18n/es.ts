@@ -104,6 +104,13 @@ export const es = {
   patients: {
     listTitle: 'Pacientes',
     empty: 'Aún no hay pacientes registrados.',
+    listCount: (count: number) =>
+      `${count === 1 ? '1 paciente' : `${count} pacientes`} · ordenados por última consulta`,
+    search: 'Buscar',
+    searchPlaceholder: 'Nombre del paciente',
+    searchCount: (count: number, query: string) =>
+      `${count === 1 ? '1 resultado' : `${count} resultados`} para «${query}»`,
+    noMatches: (query: string) => `Ningún paciente coincide con «${query}».`,
     age: (years: number) => (years === 1 ? '1 año' : `${years} años`),
     sex: {
       female: 'Femenino',

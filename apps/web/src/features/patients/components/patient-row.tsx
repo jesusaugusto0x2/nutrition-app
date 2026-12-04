@@ -175,7 +175,13 @@ export function PatientTable({
                       lastName={patient.lastName}
                       className="size-[42px]"
                     />
-                    {name}
+                    <Link
+                      to="/patients/$patientId"
+                      params={{ patientId: patient.id }}
+                      className="text-foreground no-underline hover:text-primary"
+                    >
+                      {name}
+                    </Link>
                   </span>
                 </th>
                 <td>{t.patients.age(calculateAge(patient.birthDate))}</td>

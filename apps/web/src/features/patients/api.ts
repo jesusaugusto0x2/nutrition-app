@@ -1,4 +1,5 @@
 import {
+  patientListItemSchema,
   patientSchema,
   type CreatePatientInput,
   type UpdatePatientInput,
@@ -14,12 +15,23 @@ import { apiClient } from '@/lib/api-client';
 export const patientKeys = {
   all: ['patients'] as const,
   detail: (patientId: string) => [...patientKeys.all, patientId] as const,
+  list: (q?: string) => [...patientKeys.all, 'list', { q }] as const,
 };
 
-export function patientsQueryOptions() {
+/**
+ * The clinic's patients with their weight summary, most recent consultation
+ * first (the API's default order). `q` filters by name on the server, which
+ * ignores case and accents; omit it for the whole list.
+ */
+export function patientListQueryOptions(q?: string) {
+  const search = q ? `?${new URLSearchParams({ q })}` : '';
   return queryOptions({
-    queryKey: patientKeys.all,
-    queryFn: () => apiClient.get('/clinic/patients', z.array(patientSchema)),
+    queryKey: patientKeys.list(q),
+    queryFn: () =>
+      apiClient.get(
+        `/clinic/patients${search}`,
+        z.array(patientListItemSchema),
+      ),
   });
 }
 

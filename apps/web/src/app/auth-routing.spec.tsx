@@ -1,4 +1,4 @@
-import type { AuthMe, Patient } from '@nutri/schemas';
+import type { AuthMe, PatientListItem } from '@nutri/schemas';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -24,7 +24,7 @@ const patientAccess = {
   lastName: 'Pérez',
   relationship: 'self' as const,
 };
-const patient: Patient = {
+const patient: PatientListItem = {
   id: '00000000-0000-4000-8000-000000000003',
   firstName: 'Paciente',
   lastName: 'Secreto',
@@ -34,6 +34,9 @@ const patient: Patient = {
   address: null,
   createdAt: '2026-01-01T10:00:00.000Z',
   updatedAt: '2026-01-01T10:00:00.000Z',
+  lastConsultation: null,
+  currentWeight: null,
+  trendWeightKg: null,
 };
 
 const signedOut = null;
@@ -207,13 +210,13 @@ describe('auth routing', () => {
     await act(() => handleUnauthorized(queryClient, router));
 
     await expectLocation(router, '/login?redirect=%2Fpatients');
-    expect(queryClient.getQueryData(['patients'])).toBeUndefined();
+    expect(queryClient.getQueriesData({ queryKey: ['patients'] })).toEqual([]);
   });
 
   it('clears cached patient data when `me` finds the session gone', async () => {
     const fetchMock = stubApi(staff);
     const { queryClient, router } = startApp('/patients');
-    await screen.findByText(/Secreto/);
+    await screen.findAllByText(/Secreto/);
 
     fetchMock.mockImplementation(() => Promise.resolve(json(401, null)));
     await queryClient.invalidateQueries({
@@ -223,6 +226,6 @@ describe('auth routing', () => {
     await act(() => router.invalidate());
 
     await expectLocation(router, '/login?redirect=%2Fpatients');
-    expect(queryClient.getQueryData(['patients'])).toBeUndefined();
+    expect(queryClient.getQueriesData({ queryKey: ['patients'] })).toEqual([]);
   });
 });

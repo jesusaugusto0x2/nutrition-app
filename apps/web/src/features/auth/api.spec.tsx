@@ -1,4 +1,4 @@
-import type { AuthMe, Patient } from '@nutri/schemas';
+import type { AuthMe, PatientListItem } from '@nutri/schemas';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -41,7 +41,7 @@ const me: AuthMe = {
   ],
   patientAccess: [],
 };
-const patient: Patient = {
+const patient: PatientListItem = {
   id: '00000000-0000-4000-8000-000000000003',
   firstName: 'Paciente',
   lastName: 'Secreto',
@@ -51,6 +51,9 @@ const patient: Patient = {
   address: null,
   createdAt: '2026-01-01T10:00:00.000Z',
   updatedAt: '2026-01-01T10:00:00.000Z',
+  lastConsultation: null,
+  currentWeight: null,
+  trendWeightKg: null,
 };
 
 function json(status: number, body: unknown) {
@@ -153,7 +156,9 @@ describe('auth api', () => {
         result.current.mutateAsync({ token: 't', password: 'p' }),
       );
 
-      expect(queryClient.getQueryData(['patients'])).toBeUndefined();
+      expect(queryClient.getQueriesData({ queryKey: ['patients'] })).toEqual(
+        [],
+      );
       expect(queryClient.getQueryData(authKeys.me)).toBeNull();
     });
   });
@@ -195,7 +200,7 @@ describe('auth api', () => {
           />
         </QueryClientProvider>,
       );
-      await screen.findByText(/Secreto/);
+      await screen.findAllByText(/Secreto/);
       return { queryClient, router, history };
     }
 
@@ -208,7 +213,9 @@ describe('auth api', () => {
         expect(router.state.location.href).toBe('/login');
       });
       await waitFor(() => {
-        expect(queryClient.getQueryData(['patients'])).toBeUndefined();
+        expect(queryClient.getQueriesData({ queryKey: ['patients'] })).toEqual(
+          [],
+        );
       });
       expect(queryClient.getQueryData(authKeys.me)).toBeNull();
     });
@@ -217,7 +224,9 @@ describe('auth api', () => {
       const { queryClient, router, history } = await signInAtPatients();
       act(() => screen.getByRole('button', { name: 'sign out' }).click());
       await waitFor(() => {
-        expect(queryClient.getQueryData(['patients'])).toBeUndefined();
+        expect(queryClient.getQueriesData({ queryKey: ['patients'] })).toEqual(
+          [],
+        );
       });
 
       act(() => history.back());
