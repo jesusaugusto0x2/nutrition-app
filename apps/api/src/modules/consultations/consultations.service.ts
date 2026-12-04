@@ -2,11 +2,15 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   Consultation,
   CreateConsultationInput,
+  HomeTodayConsultation,
   UpdateConsultationInput,
 } from '@nutri/schemas';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { PatientsService } from '../patients/patients.service';
-import { toConsultation } from './consultations.mapper';
+import {
+  toConsultation,
+  toHomeTodayConsultation,
+} from './consultations.mapper';
 import { ConsultationsRepository } from './consultations.repository';
 
 @Injectable()
@@ -29,6 +33,18 @@ export class ConsultationsService {
       patientId,
     );
     return rows.map(toConsultation);
+  }
+
+  /**
+   * For the home screen: the clinic's consultations on `date`, in the order
+   * they were registered, with each patient's weight change.
+   */
+  async listOnDate(
+    clinicId: string,
+    date: string,
+  ): Promise<HomeTodayConsultation[]> {
+    const rows = await this.consultationsRepository.findOnDate(clinicId, date);
+    return rows.map(toHomeTodayConsultation);
   }
 
   async create(

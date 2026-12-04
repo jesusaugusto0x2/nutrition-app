@@ -16,6 +16,7 @@ import { HealthModule } from './health/health.module';
 import { MailModule } from './mail/mail.module';
 import { ClinicsModule } from './modules/clinics/clinics.module';
 import { ConsultationsModule } from './modules/consultations/consultations.module';
+import { HomeModule } from './modules/home/home.module';
 import { NutritionHistoryModule } from './modules/nutrition-history/nutrition-history.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { PatientsModule } from './modules/patients/patients.module';
@@ -42,6 +43,7 @@ import { PortalModule } from './modules/portal/portal.module';
     PatientsModule,
     ConsultationsModule,
     NotesModule,
+    HomeModule,
     NutritionHistoryModule,
     PortalModule,
   ],
