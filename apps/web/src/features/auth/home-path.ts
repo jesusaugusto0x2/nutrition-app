@@ -1,6 +1,6 @@
 import type { AuthMe } from '@nutri/schemas';
 
-export type HomePath = '/patients' | '/portal' | '/onboarding';
+export type HomePath = '/inicio' | '/portal' | '/onboarding';
 
 /**
  * Where a signed-in user belongs. The account kind is derived from data:
@@ -9,7 +9,7 @@ export type HomePath = '/patients' | '/portal' | '/onboarding';
  */
 export function homePath(me: AuthMe): HomePath {
   if (me.memberships.length > 0) {
-    return '/patients';
+    return '/inicio';
   }
   return me.patientAccess.length > 0 ? '/portal' : '/onboarding';
 }
