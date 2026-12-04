@@ -182,6 +182,20 @@ latest consultation and the (future) diagnosis chips.
 - Reminder for specs: web tests resolve `@nutri/utils` from its built
   `dist`, so adding an export requires `pnpm nx build utils` before
   `vitest` sees it (same for `schemas`).
+- **Measurements card (#116).** «Medidas · cambio desde el …» sits below
+  the latest consultation, as in the design board `Propuesta-116-medidas`.
+  - `summarizeMeasureChanges` (`@nutri/utils`, next to
+    `toMeasureChartPoints`) compares, per measurement, the first and the
+    latest consultation that recorded it. The header date is the earliest
+    of those baselines; a measurement that started later says «· desde el
+    …» on its row.
+  - A measurement recorded once shows «Solo una medición: …» and «Falta
+    una medición para comparar» (a «—» value on desktop); one never
+    recorded is left out, and with no measurement at all the card does not
+    render.
+  - Phones list rows with a signed badge («−7 cm», green down / amber up,
+    as designed, not the «Bajó …» wording of `TrendBadge`); from `md` up
+    the four values are `StatCard` `mini` cells.
 
 ### Full patient list (#90)
 
