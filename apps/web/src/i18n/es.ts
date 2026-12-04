@@ -187,6 +187,16 @@ export const es = {
       diagnoses: 'Diagnósticos',
       empty:
         'Aún no hay consultas de este paciente. La primera consulta define el peso inicial.',
+      measures: {
+        title: 'Medidas',
+        since: (date: string) => `· cambio desde el ${date}`,
+        range: (from: string, to: string) => `de ${from} a ${to}`,
+        rangeSince: (from: string, to: string, date: string) =>
+          `de ${from} a ${to} · desde el ${date}`,
+        onlyOne: (value: string, date: string) =>
+          `Solo una medición: ${value} (${date})`,
+        needsAnother: 'Falta una medición para comparar',
+      },
     },
   },
   consultations: {
