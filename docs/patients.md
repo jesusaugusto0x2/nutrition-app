@@ -218,6 +218,40 @@ on phones and a table on desktop, both built from the #77 summary.
   `GET /api/clinic/patients` (auth routing, sign-out) return list items
   and wait with `findAllByText`: the name renders once per layout.
 
+### Control de medidas tab (#83)
+
+**Status: implemented.** `/patients/$patientId/control-medidas` charts
+weight and the four measurements and lists every consultation with its
+change against the one before (§9.5).
+
+- **Two chart layouts, as designed.** Phones chart one measurement at a
+  time, picked with `FilterChips` (spec 10), weight first; from `md` up the
+  tab charts weight (`lg`) and the four measurements (`md`, two columns) at
+  once. The chart order is the design's (weight, waist, hip, arm, leg) and
+  differs on purpose from the records table's column order (weight, BMI,
+  arm, waist, leg, hip), which also follows the design.
+- **Series come from `toMeasureChartPoints` in `@nutri/utils`**, oldest
+  first, skipping consultations that did not record that measurement. A
+  measurement never recorded shows a designed `EmptyState` instead of an
+  empty chart; one value falls back to the chart's single-point state.
+  #116 reuses the helper for the summary's measurements card.
+- **Records reuse the catalog components** (`RecordsTable` from `md`,
+  `RecordCards` + `TotalChangeCard` on phones), paged three at a time like
+  the design («Mostrando 1–3 de 4 consultas»). Page changes never touch the
+  totals: «Cambio total» always spans every consultation.
+- **«Editar» opens the consultation form (#79)** instead of the inline
+  correction the catalog demoes. The record components gained an optional
+  `editAction` prop that renders the action (here a `Link`); without it they
+  keep the inline correction, which only `/dev/components` uses now.
+- **«Nueva consulta»**: full-width at the bottom on phones, as designed; on
+  wider screens it sits in the «Registros» header, because the patient
+  frame (`PatientShell`, #81) owns the header the design puts it in and is
+  shared by the four tabs.
+- **Resumen keeps its consultation list for now.** #82 kept it until this
+  tab shipped per-record edit links; it still stays because it is the only
+  place that shows the notes of past consultations. Removing it needs a
+  home for those notes first.
+
 ## Notes
 
 ### Internal patient notes (#80)
