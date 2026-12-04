@@ -18,6 +18,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
+import { Route as ClinicProximamenteRouteImport } from './routes/_clinic/proximamente'
 import { Route as LinkResetPasswordRouteImport } from './routes/_link/reset-password'
 import { Route as LinkVerifyEmailRouteImport } from './routes/_link/verify-email'
 import { Route as PortalPortalRouteImport } from './routes/_portal/portal'
@@ -73,6 +74,11 @@ const AuthSignUpRoute = AuthSignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
   getParentRoute: () => AuthRoute,
+} as any)
+const ClinicProximamenteRoute = ClinicProximamenteRouteImport.update({
+  id: '/proximamente',
+  path: '/proximamente',
+  getParentRoute: () => ClinicRoute,
 } as any)
 const LinkResetPasswordRoute = LinkResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
+  '/proximamente': typeof ClinicProximamenteRoute
   '/reset-password': typeof LinkResetPasswordRoute
   '/verify-email': typeof LinkVerifyEmailRoute
   '/portal': typeof PortalPortalRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
+  '/proximamente': typeof ClinicProximamenteRoute
   '/reset-password': typeof LinkResetPasswordRoute
   '/verify-email': typeof LinkVerifyEmailRoute
   '/portal': typeof PortalPortalRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
+  '/_clinic/proximamente': typeof ClinicProximamenteRoute
   '/_link/reset-password': typeof LinkResetPasswordRoute
   '/_link/verify-email': typeof LinkVerifyEmailRoute
   '/_portal/portal': typeof PortalPortalRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/sign-up'
+    | '/proximamente'
     | '/reset-password'
     | '/verify-email'
     | '/portal'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/sign-up'
+    | '/proximamente'
     | '/reset-password'
     | '/verify-email'
     | '/portal'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/_auth/forgot-password'
     | '/_auth/login'
     | '/_auth/sign-up'
+    | '/_clinic/proximamente'
     | '/_link/reset-password'
     | '/_link/verify-email'
     | '/_portal/portal'
@@ -362,6 +374,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof AuthSignUpRouteImport
       parentRoute: typeof AuthRoute
+    }
+    '/_clinic/proximamente': {
+      id: '/_clinic/proximamente'
+      path: '/proximamente'
+      fullPath: '/proximamente'
+      preLoaderRoute: typeof ClinicProximamenteRouteImport
+      parentRoute: typeof ClinicRoute
     }
     '/_link/reset-password': {
       id: '/_link/reset-password'
@@ -508,12 +527,14 @@ const ClinicPatientsPatientIdRouteWithChildren =
   )
 
 interface ClinicRouteChildren {
+  ClinicProximamenteRoute: typeof ClinicProximamenteRoute
   ClinicPatientsPatientIdRoute: typeof ClinicPatientsPatientIdRouteWithChildren
   ClinicPatientsNewRoute: typeof ClinicPatientsNewRoute
   ClinicPatientsIndexRoute: typeof ClinicPatientsIndexRoute
 }
 
 const ClinicRouteChildren: ClinicRouteChildren = {
+  ClinicProximamenteRoute: ClinicProximamenteRoute,
   ClinicPatientsPatientIdRoute: ClinicPatientsPatientIdRouteWithChildren,
   ClinicPatientsNewRoute: ClinicPatientsNewRoute,
   ClinicPatientsIndexRoute: ClinicPatientsIndexRoute,

@@ -15,13 +15,18 @@ function renderAt(path: string) {
   const rootRoute = createRootRoute({
     component: () => (
       <>
-        <Sidebar />
+        <Sidebar comingSoonTo="/proximamente" />
         <BottomNav />
         <Outlet />
       </>
     ),
   });
-  const routes = ['/', '/patients', '/patients/$patientId'].map((routePath) =>
+  const routes = [
+    '/',
+    '/patients',
+    '/patients/$patientId',
+    '/proximamente',
+  ].map((routePath) =>
     createRoute({ getParentRoute: () => rootRoute, path: routePath }),
   );
   const router = createRouter({
@@ -52,5 +57,33 @@ describe('Sidebar and BottomNav', () => {
         name: t.comingSoon.features.agenda.menu,
       }),
     ).toBeDisabled();
+  });
+
+  it('reach the Próximamente screen from the sidebar and the phone bar', async () => {
+    renderAt('/patients');
+
+    const links = await screen.findAllByRole('link', {
+      name: t.nav.comingSoon,
+    });
+    // One in the sidebar heading, one in the phone bar.
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/proximamente');
+      expect(link).not.toHaveAttribute('aria-current');
+    }
+  });
+
+  it('mark Próximamente as the current page on its screen', async () => {
+    renderAt('/proximamente');
+
+    const links = await screen.findAllByRole('link', {
+      name: t.nav.comingSoon,
+    });
+    for (const link of links) {
+      expect(link).toHaveAttribute('aria-current', 'page');
+    }
+    for (const link of screen.getAllByRole('link', { name: t.nav.patients })) {
+      expect(link).not.toHaveAttribute('aria-current');
+    }
   });
 });
