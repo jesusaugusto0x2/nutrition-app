@@ -183,6 +183,41 @@ latest consultation and the (future) diagnosis chips.
   `dist`, so adding an export requires `pnpm nx build utils` before
   `vitest` sees it (same for `schemas`).
 
+### Full patient list (#90)
+
+**Status: implemented.** `/patients` is the §8 list: count, search, cards
+on phones and a table on desktop, both built from the #77 summary.
+
+- **Search runs on the server, not over the cached list.** The input is
+  debounced 300 ms (`useDebouncedValue` in `lib/`, reusable by the home
+  search of #86) and sends `q=`, so the accent-insensitive rule lives in
+  one place (#77) and the web never filters clinical data it was not asked
+  for. Each `q` has its own cache key (`patientKeys.list(q)`, nested under
+  `patientKeys.all`, so every patient write still refreshes it); while a
+  search is in flight the previous result stays on screen
+  (`keepPreviousData`) instead of a loading state.
+- **The search term is component state, not a URL parameter.** Coming
+  back from a profile shows the whole list again. Putting `q` in the URL
+  is cheap to add later if nutritionists ask to keep their search.
+- **The order is the API's** (most recent consultation first, #77); the
+  list never sorts client-side. The header says so
+  («7 pacientes · ordenados por última consulta»); during a search it
+  becomes «N resultados para «q»» and is announced (`aria-live`).
+- **Cards and table come from the catalog** (`PatientRow` variant `list`,
+  `PatientTable`, spec 22). Both are rendered and CSS switches them at the
+  layout breakpoint (`md`, the same as the sidebar), so there is no
+  JavaScript media query to keep in sync. The table's patient name became
+  a link as in the design, next to «Ver ficha»: both are real links, so
+  every row is reachable by keyboard.
+- **A trend of `null` shows no chip on cards and «—» in the table**: fewer
+  than two consultations is «no data», never «Sin cambio» (#77).
+- **Empty states:** no patients and no matches both use `EmptyState`
+  (spec 34) with the «Nuevo paciente» link; the header keeps its own CTA
+  (an icon button on phones, a large button on desktop).
+- **The list query's response shape is the #77 item**, so specs that stub
+  `GET /api/clinic/patients` (auth routing, sign-out) return list items
+  and wait with `findAllByText`: the name renders once per layout.
+
 ## Notes
 
 ### Internal patient notes (#80)
