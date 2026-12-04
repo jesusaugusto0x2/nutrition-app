@@ -137,7 +137,9 @@ describe('NotesTab', () => {
 
     await waitFor(() => {
       expect(
-        fetchMock.mock.calls.some(([, init]) => init?.method === 'POST'),
+        fetchMock.mock.calls.some(
+          ([path, init]) => path === notesPath && init?.method === 'POST',
+        ),
       ).toBe(true);
     });
     await waitFor(() => {
@@ -155,7 +157,9 @@ describe('NotesTab', () => {
 
     expect(await screen.findByText(t.notes.bodyRequired)).toBeInTheDocument();
     expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === 'POST'),
+      fetchMock.mock.calls.some(
+        ([path, init]) => path === notesPath && init?.method === 'POST',
+      ),
     ).toBe(false);
   });
 
