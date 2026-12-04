@@ -8,6 +8,7 @@ import {
   clinics,
   consultations,
   memberships,
+  nutritionHistories,
   patientAccess,
   patientNotes,
   patients,
@@ -185,7 +186,7 @@ async function seed(db: Database): Promise<void> {
 
   await db.transaction(async (tx) => {
     await tx.execute(
-      sql`TRUNCATE sessions, auth_accounts, auth_tokens, patient_notes, consultations, patient_access, patients, memberships, clinics, users`,
+      sql`TRUNCATE sessions, auth_accounts, auth_tokens, nutrition_histories, patient_notes, consultations, patient_access, patients, memberships, clinics, users`,
     );
 
     await tx.insert(clinics).values({
@@ -246,6 +247,29 @@ async function seed(db: Database): Promise<void> {
         notes: profile.notes[visit] ?? null,
       }));
       await tx.insert(consultations).values(rows);
+
+      // The first patient has a nutrition history, taken on the first
+      // visit, so the Historia tab shows a filled form locally.
+      if (index === 0) {
+        await tx.insert(nutritionHistories).values({
+          patientId: patient.id,
+          clinicId: SEED_CLINIC_ID,
+          historyDate: rows[0].date,
+          weightKg: rows[0].weightKg,
+          heightM: rows[0].heightM,
+          clinicalDiagnosis: 'Estreñimiento y ansiedad.',
+          nutritionalDiagnosis: 'Sobrepeso.',
+          antecedents: {
+            hypertension: 'no',
+            diabetes: 'no',
+            stress: 'yes',
+            constipation: 'yes',
+            anxiety: 'yes',
+          },
+          otherPathologies: ['Intolerancia a la lactosa'],
+          observations: 'Toma poca agua. Almuerza fuera de casa entre semana.',
+        });
+      }
 
       if (profile.internalNotes?.length) {
         await tx.insert(patientNotes).values(
