@@ -12,7 +12,13 @@ const user = {
   name: 'Carmen Rojas',
   emailVerified: true,
 };
-const noAccount: AuthMe = { user, memberships: [], patientAccess: [] };
+const noAccount: AuthMe = {
+  user,
+  memberships: [],
+  patientAccess: [],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
+};
 const staff: AuthMe = {
   user,
   memberships: [
@@ -22,11 +28,15 @@ const staff: AuthMe = {
       role: 'owner',
     },
   ],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
   patientAccess: [],
 };
 const portalUser: AuthMe = {
   user,
   memberships: [],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
   patientAccess: [
     {
       patientId: '00000000-0000-4000-8000-000000000003',

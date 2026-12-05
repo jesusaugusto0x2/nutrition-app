@@ -173,6 +173,8 @@ describe('ResetPasswordForm', () => {
               emailVerified: true,
             },
             memberships: [],
+            signInMethods: ['password'],
+            portalAccessEnded: false,
             patientAccess: [],
           }),
           { status: 200 },

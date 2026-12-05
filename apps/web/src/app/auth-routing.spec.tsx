@@ -48,16 +48,32 @@ const home: Home = {
 };
 
 const signedOut = null;
-const staff: AuthMe = { user, memberships: [membership], patientAccess: [] };
+const staff: AuthMe = {
+  user,
+  memberships: [membership],
+  patientAccess: [],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
+};
 const portalUser: AuthMe = {
   user,
   memberships: [],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
   patientAccess: [patientAccess],
 };
-const noAccount: AuthMe = { user, memberships: [], patientAccess: [] };
+const noAccount: AuthMe = {
+  user,
+  memberships: [],
+  patientAccess: [],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
+};
 const staffAndPortal: AuthMe = {
   user,
   memberships: [membership],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
   patientAccess: [patientAccess],
 };
 
