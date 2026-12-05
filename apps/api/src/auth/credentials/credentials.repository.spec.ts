@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { DatabaseConnection } from '../../database/client';
 import { authTokens, sessions, users } from '../../database/schema';
 import {
+  insertAuthAccount,
   insertAuthToken,
   insertSession,
   insertUser,
@@ -20,6 +21,45 @@ describe('CredentialsRepository', () => {
 
   afterAll(async () => {
     await connection.close();
+  });
+
+  describe('findSignInMethods', () => {
+    it('lists the password for a password-only user', async () => {
+      const user = await insertUser(connection.db, { passwordHash: 'hash' });
+
+      await expect(repository.findSignInMethods(user.id)).resolves.toEqual([
+        'password',
+      ]);
+    });
+
+    it('lists Google for a Google-only user', async () => {
+      const user = await insertUser(connection.db);
+      await insertAuthAccount(connection.db, user.id, 'google-sub-methods-1');
+
+      await expect(repository.findSignInMethods(user.id)).resolves.toEqual([
+        'google',
+      ]);
+    });
+
+    it('lists both for a user with a password and Google', async () => {
+      const user = await insertUser(connection.db, { passwordHash: 'hash' });
+      await insertAuthAccount(connection.db, user.id, 'google-sub-methods-2');
+
+      await expect(repository.findSignInMethods(user.id)).resolves.toEqual([
+        'password',
+        'google',
+      ]);
+    });
+
+    it("does not count another user's Google identity", async () => {
+      const user = await insertUser(connection.db, { passwordHash: 'hash' });
+      const other = await insertUser(connection.db);
+      await insertAuthAccount(connection.db, other.id, 'google-sub-methods-3');
+
+      await expect(repository.findSignInMethods(user.id)).resolves.toEqual([
+        'password',
+      ]);
+    });
   });
 
   describe('findByEmailForUpdate', () => {

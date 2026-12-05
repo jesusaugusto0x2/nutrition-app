@@ -12,7 +12,8 @@ import type { AuthenticatedRequest } from '../http/authenticated-request';
 
 /**
  * Global, after `SessionAuthGuard`. For `@PortalAccess()` routes it exposes
- * the patients the user can see: 403 for a user without any.
+ * the patients the user can see, through active grants only (not revoked,
+ * patient not deleted): 403 for a user without any.
  */
 @Injectable()
 export class PortalAccessGuard implements CanActivate {
@@ -36,14 +37,13 @@ export class PortalAccessGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const patientIds = await this.patientAccessService.listPatientIds(
-      request.user.id,
-    );
-    if (patientIds.length === 0) {
+    const grants = await this.patientAccessService.listGrants(request.user.id);
+    if (grants.length === 0) {
       throw new ForbiddenException();
     }
 
-    request.portalPatientIds = patientIds;
+    request.portalGrants = grants;
+    request.portalPatientIds = grants.map((grant) => grant.patientId);
     return true;
   }
 }

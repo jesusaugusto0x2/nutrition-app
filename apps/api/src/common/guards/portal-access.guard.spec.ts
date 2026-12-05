@@ -5,22 +5,27 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { AuthUser } from '@nutri/schemas';
+import type { PortalGrant } from '../../modules/portal/patient-access.repository';
 import type { PatientAccessService } from '../../modules/portal/patient-access.service';
 import type { AuthenticatedRequest } from '../http/authenticated-request';
 import { PortalAccessGuard } from './portal-access.guard';
 
-const PATIENT_ID = '00000000-0000-4000-8000-000000000010';
+const GRANT: PortalGrant = {
+  accessId: '00000000-0000-4000-8000-000000000020',
+  patientId: '00000000-0000-4000-8000-000000000010',
+  clinicId: '00000000-0000-4000-8000-000000000001',
+};
 const USER = { id: '00000000-0000-4000-8000-000000000003' } as AuthUser;
 
 function setup({
   requiresPortal = true,
   user = USER as AuthUser | null,
-  patientIds = [PATIENT_ID],
+  grants = [GRANT],
 } = {}) {
   const reflector = new Reflector();
   vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(requiresPortal);
   const patientAccessService = {
-    listPatientIds: vi.fn().mockResolvedValue(patientIds),
+    listGrants: vi.fn().mockResolvedValue(grants),
   };
   const guard = new PortalAccessGuard(
     reflector,
@@ -43,25 +48,28 @@ describe('PortalAccessGuard', () => {
     });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(patientAccessService.listPatientIds).not.toHaveBeenCalled();
+    expect(patientAccessService.listGrants).not.toHaveBeenCalled();
     expect(request.portalPatientIds).toBeUndefined();
+    expect(request.portalGrants).toBeUndefined();
   });
 
-  it('exposes the patients the user can see', async () => {
+  it('exposes the active grants of the user and their patients', async () => {
     const { guard, context, request, patientAccessService } = setup();
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(patientAccessService.listPatientIds).toHaveBeenCalledWith(USER.id);
-    expect(request.portalPatientIds).toEqual([PATIENT_ID]);
+    expect(patientAccessService.listGrants).toHaveBeenCalledWith(USER.id);
+    expect(request.portalGrants).toEqual([GRANT]);
+    expect(request.portalPatientIds).toEqual([GRANT.patientId]);
   });
 
-  it('rejects a user without patient access', async () => {
-    const { guard, context, request } = setup({ patientIds: [] });
+  it('rejects a user without active grants, e.g. after a revocation', async () => {
+    const { guard, context, request } = setup({ grants: [] });
 
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
     expect(request.portalPatientIds).toBeUndefined();
+    expect(request.portalGrants).toBeUndefined();
   });
 
   it('fails closed on a route that skipped the session check', async () => {

@@ -1,8 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { SignInMethod } from '@nutri/schemas';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client';
 import { DATABASE } from '../../database/database.tokens';
-import { authTokens, sessions, users } from '../../database/schema';
+import {
+  authAccounts,
+  authTokens,
+  sessions,
+  users,
+} from '../../database/schema';
 import type { Transaction } from '../../database/transaction-runner';
 import type { AuthTokenPurpose } from '../tokens/auth-tokens.repository';
 
@@ -69,6 +75,39 @@ export type VerifiedUserRow = Omit<CredentialsRow, 'passwordHash'>;
 @Injectable()
 export class CredentialsRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
+
+  /**
+   * How the user can sign in: `password` when they have one, `google` when a
+   * Google identity is linked. Empty for an unknown user.
+   */
+  async findSignInMethods(userId: string): Promise<SignInMethod[]> {
+    const [row] = await this.db
+      .select({
+        hasPassword: sql<boolean>`${users.passwordHash} is not null`,
+        googleAccountId: authAccounts.id,
+      })
+      .from(users)
+      .leftJoin(
+        authAccounts,
+        and(
+          eq(authAccounts.userId, users.id),
+          eq(authAccounts.provider, 'google'),
+        ),
+      )
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!row) {
+      return [];
+    }
+    const methods: SignInMethod[] = [];
+    if (row.hasPassword) {
+      methods.push('password');
+    }
+    if (row.googleAccountId) {
+      methods.push('google');
+    }
+    return methods;
+  }
 
   /** `email` must already be normalized (`normalizeEmail`). */
   async findByEmail(email: string): Promise<CredentialsRow | undefined> {
