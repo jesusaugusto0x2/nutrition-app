@@ -5,6 +5,7 @@
 export const mailMessages = {
   appName: 'Mi consulta',
   greeting: (name: string) => `Hola, ${name}:`,
+  greetingWithoutName: 'Hola:',
   ignoreIfNotYou:
     'Si no fuiste tú, puedes ignorar este correo; tu cuenta no cambiará.',
   linkFallback:
@@ -37,5 +38,23 @@ export const mailMessages = {
       'La contraseña de tu cuenta de Mi consulta se cambió y se cerraron todas tus sesiones.',
     notYou:
       'Si no fuiste tú, restablece tu contraseña de inmediato desde la página de inicio de sesión.',
+  },
+  portalInvitation: {
+    subject: (clinicName: string) =>
+      `${clinicName} te invitó al portal de Mi consulta`,
+    introSelf: (inviterName: string, clinicName: string) =>
+      `${inviterName}, de ${clinicName}, te invitó a ver tu progreso en el portal de Mi consulta: tu peso, tus medidas y tu IMC de cada consulta, solo para ver.`,
+    introGuardian: (
+      inviterName: string,
+      clinicName: string,
+      patientFirstName: string,
+    ) =>
+      `${inviterName}, de ${clinicName}, te invitó a ver el progreso de ${patientFirstName} en el portal de Mi consulta: su peso, su talla, sus medidas y su IMC de cada consulta, solo para ver.`,
+    howTo:
+      'Entra con la cuenta de Google de este mismo correo o crea una contraseña. Si ya tienes una cuenta, inicia sesión y acepta la invitación.',
+    action: 'Ver la invitación',
+    expiry: (days: number) =>
+      `La invitación vence en ${days} días y solo funciona con este correo.`,
+    notExpected: 'Si no esperabas esta invitación, puedes ignorar este correo.',
   },
 } as const;

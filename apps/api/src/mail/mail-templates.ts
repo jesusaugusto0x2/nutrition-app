@@ -1,3 +1,4 @@
+import type { PortalInviteeType } from '@nutri/schemas';
 import { mailMessages as m } from './mail-messages';
 
 /** Data each template needs. Links are built here from `APP_ORIGIN`. */
@@ -6,6 +7,16 @@ export interface MailTemplateData {
   'sign-up-attempt': { name: string };
   'password-reset': { name: string; token: string };
   'password-changed': { name: string };
+  'portal-invitation': {
+    /** The patient's first name when they are the invitee; unknown for a guardian. */
+    name: string | null;
+    inviteeType: PortalInviteeType;
+    inviterName: string;
+    clinicName: string;
+    patientFirstName: string;
+    token: string;
+    expiresInDays: number;
+  };
 }
 
 export type MailTemplate = keyof MailTemplateData;
@@ -18,7 +29,8 @@ export interface RenderedMail {
 
 interface MailContent {
   subject: string;
-  name: string;
+  /** Greets without a name when it is unknown. */
+  name: string | null;
   paragraphs: string[];
   action?: { label: string; url: string };
   footer: string[];
@@ -94,7 +106,42 @@ function toContent(
         paragraphs: [m.passwordChanged.intro],
         footer: [m.passwordChanged.notYou],
       };
+    case 'portal-invitation': {
+      const invitation = data as MailTemplateData['portal-invitation'];
+      const pi = m.portalInvitation;
+      return {
+        subject: pi.subject(invitation.clinicName),
+        name: invitation.name,
+        paragraphs: [
+          invitation.inviteeType === 'self'
+            ? pi.introSelf(invitation.inviterName, invitation.clinicName)
+            : pi.introGuardian(
+                invitation.inviterName,
+                invitation.clinicName,
+                invitation.patientFirstName,
+              ),
+          pi.howTo,
+        ],
+        action: {
+          label: pi.action,
+          url: portalInvitationUrl(appOrigin, invitation.token),
+        },
+        footer: [pi.expiry(invitation.expiresInDays), pi.notExpected],
+      };
+    }
   }
+}
+
+/**
+ * The invitation page of the web app. The token goes in the path, as the
+ * design's `/invitacion/<token>`; it is base64url, so it needs no escaping,
+ * but it is encoded anyway.
+ */
+export function portalInvitationUrl(appOrigin: string, token: string): string {
+  return new URL(
+    `/invitacion/${encodeURIComponent(token)}`,
+    appOrigin,
+  ).toString();
 }
 
 function linkWithToken(appOrigin: string, path: string, token: string) {
@@ -105,7 +152,7 @@ function linkWithToken(appOrigin: string, path: string, token: string) {
 
 function render(content: MailContent): RenderedMail {
   const { subject, name, paragraphs, action, footer } = content;
-  const greeting = m.greeting(name);
+  const greeting = name ? m.greeting(name) : m.greetingWithoutName;
 
   const text = [
     greeting,

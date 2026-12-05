@@ -36,7 +36,25 @@ async function main(): Promise<void> {
     token: 'test-reset-token',
   });
   await mail.send('password-changed', TEST_RECIPIENT, { name });
-  console.log('Sent 4 test emails. Open http://localhost:8025 (Mailpit).');
+  await mail.send('portal-invitation', TEST_RECIPIENT, {
+    name,
+    inviteeType: 'self',
+    inviterName: 'Carmen Rojas',
+    clinicName: 'Nutrición Rojas',
+    patientFirstName: name,
+    token: 'test-invitation-token',
+    expiresInDays: 7,
+  });
+  await mail.send('portal-invitation', TEST_RECIPIENT, {
+    name: null,
+    inviteeType: 'guardian',
+    inviterName: 'Carmen Rojas',
+    clinicName: 'Nutrición Rojas',
+    patientFirstName: 'Sofía',
+    token: 'test-guardian-invitation-token',
+    expiresInDays: 7,
+  });
+  console.log('Sent 6 test emails. Open http://localhost:8025 (Mailpit).');
 }
 
 main().catch((error: unknown) => {
