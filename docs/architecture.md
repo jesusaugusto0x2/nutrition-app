@@ -41,7 +41,7 @@ libs/shared/utils   Pure domain calculations (@nutri/utils)
 
 - **Modular monolith.** One Nest module per domain under `src/modules`
   (`clinics`, `patients`, `consultations`, `notes`, `nutrition-history`,
-  `home`, and an empty `portal` placeholder). Cross-cutting code lives in `config`, `database`,
+  `home`, `portal`). Cross-cutting code lives in `config`, `database`,
   `common`, `health`, `auth` and `mail`.
 - **Layers: controller → service → repository.** Controllers only deal with
   HTTP (routing, DTOs, status codes). Services hold business rules and map
@@ -95,8 +95,9 @@ patients(id, clinic_id)`, so the database itself rejects a consultation in
   `@ClinicAccess()`; handlers receive the clinic through `@CurrentClinic()`,
   which `ClinicAccessGuard` resolves from the user's membership (see
   [Route protection](authentication.md#route-protection-12)).
-- The patient portal will live under `/api/portal`: read-only and exposing
-  only shareable fields, through the clinical modules' exported services.
+- The patient portal lives under `/api/portal`: read-only and exposing only
+  shareable fields (allowlist schemas), through the clinical modules'
+  exported services. See [docs/portal.md](portal.md).
 - Clinical records are soft-deleted (`deleted_at`); never physically deleted.
 - Row Level Security is planned as defense in depth (see the TODO in
   `apps/api/src/database/schema/index.ts`). Authentication now provides the
