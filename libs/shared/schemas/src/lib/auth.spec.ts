@@ -63,6 +63,7 @@ describe('authMeSchema', () => {
       name: 'Owner',
       emailVerified: true,
     },
+    signInMethods: ['password', 'google'],
     memberships: [
       {
         clinicId: '00000000-0000-4000-8000-000000000001',
@@ -78,11 +79,13 @@ describe('authMeSchema', () => {
         relationship: 'guardian',
       },
     ],
+    portalAccessEnded: false,
   };
 
   it('strips fields that are not part of the contract', () => {
     const result = authMeSchema.parse({
       ...me,
+      passwordHash: 'hash',
       memberships: [{ ...me.memberships[0], userId: me.user.id }],
       patientAccess: [
         {
