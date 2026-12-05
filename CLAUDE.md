@@ -17,7 +17,8 @@ Docs live in `docs/`: [architecture.md](docs/architecture.md) holds
 cross-cutting design, and each epic has one `docs/<topic>.md` with its details
 (decisions, how to operate it, runbooks, FAQ), such as
 [authentication.md](docs/authentication.md),
-[deployment.md](docs/deployment.md) and [ci.md](docs/ci.md).
+[deployment.md](docs/deployment.md), [ci.md](docs/ci.md) and
+[portal.md](docs/portal.md).
 
 ## 2. Language rules
 
