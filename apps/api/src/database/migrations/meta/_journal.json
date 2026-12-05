@@ -36,6 +36,13 @@
       "when": 1796415728077,
       "tag": "0004_nutrition_histories",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796485954167,
+      "tag": "0005_patient_access_portal_columns",
+      "breakpoints": true
     }
   ]
 }
