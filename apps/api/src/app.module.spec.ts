@@ -1,7 +1,12 @@
 import { Controller, Get, type INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
-import { apiErrorSchema, authMeSchema, type AuthUser } from '@nutri/schemas';
+import {
+  apiErrorSchema,
+  authMeSchema,
+  type AuthUser,
+  portalInvitationWithLinkSchema,
+} from '@nutri/schemas';
 import cookieParser from 'cookie-parser';
 import { eq } from 'drizzle-orm';
 import { AppModule } from './app.module';
@@ -9,6 +14,7 @@ import { AUTH_CLEANUP_JOB } from './auth/cleanup/auth-cleanup.job';
 import { PasswordHasher } from './auth/passwords/password-hasher';
 import { DEVELOPMENT_SESSION_COOKIE } from './auth/sessions/session-cookie';
 import { SessionsService } from './auth/sessions/sessions.service';
+import { hashOpaqueToken } from './auth/tokens/opaque-token';
 import { CurrentUser } from './common/decorators/current-user.decorator';
 import { PortalAccess } from './common/decorators/portal-access.decorator';
 import { PortalPatientIds } from './common/decorators/portal-patient-ids.decorator';
@@ -19,6 +25,7 @@ import { DATABASE_CONNECTION } from './database/database.tokens';
 import {
   nutritionHistories,
   patients,
+  portalInvitations,
   sessions as sessionsTable,
 } from './database/schema';
 import {
@@ -816,6 +823,198 @@ describe('AppModule', () => {
 
       const response = await request(`clinic/patients/${patient.id}`, token);
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe('portal invitations', () => {
+    const LINK_PREFIX = `${APP_ORIGIN}/invitacion/`;
+
+    function invitationsPath(patientId: string) {
+      return `clinic/patients/${patientId}/portal-invitations`;
+    }
+
+    function invite(
+      token: string,
+      patientId: string,
+      email = 'laura@example.com',
+      headers?: Record<string, string>,
+    ) {
+      return request(invitationsPath(patientId), token, {
+        method: 'POST',
+        body: JSON.stringify({ inviteeType: 'self', email }),
+        headers,
+      });
+    }
+
+    async function storedInvitations(patientId: string) {
+      return connection.db
+        .select()
+        .from(portalInvitations)
+        .where(eq(portalInvitations.patientId, patientId));
+    }
+
+    it('creates an invitation, returns the link once and stores only its hash', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+
+      const response = await invite(token, patient.id, ' Laura@Example.com ');
+
+      expect(response.status).toBe(201);
+      const body = portalInvitationWithLinkSchema.parse(await response.json());
+      expect(body.link.startsWith(LINK_PREFIX)).toBe(true);
+      expect(body.invitation.invitedEmail).toBe('laura@example.com');
+      const rawToken = body.link.slice(LINK_PREFIX.length);
+      const [row] = await storedInvitations(patient.id);
+      expect(row.tokenHash).toBe(hashOpaqueToken(rawToken));
+      expect(row.tokenHash).not.toBe(rawToken);
+    });
+
+    it('never shows the link again when reading the pending invitation', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const created = portalInvitationWithLinkSchema.parse(
+        await (await invite(token, patient.id)).json(),
+      );
+
+      const response = await request(invitationsPath(patient.id), token);
+
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      expect(JSON.parse(text)).toEqual({ invitation: created.invitation });
+      expect(text).not.toContain(created.link.slice(LINK_PREFIX.length));
+      expect(text).not.toContain('tokenHash');
+    });
+
+    it('refuses a second pending invitation for the same patient', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      await invite(token, patient.id);
+
+      const response = await invite(token, patient.id, 'other@example.com');
+
+      expect(response.status).toBe(409);
+      await expect(errorCode(response)).resolves.toBe('INVITATION_PENDING');
+    });
+
+    it('refuses an email that already has access to the patient', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const granted = await insertUser(connection.db, {
+        email: 'granted@example.com',
+      });
+      await insertPatientAccess(connection.db, granted.id, patient.id);
+
+      const response = await invite(token, patient.id, 'granted@example.com');
+
+      expect(response.status).toBe(409);
+      await expect(errorCode(response)).resolves.toBe('ALREADY_HAS_ACCESS');
+    });
+
+    it('resends with a new link and cancels, freeing the patient for a new invitation', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const created = portalInvitationWithLinkSchema.parse(
+        await (await invite(token, patient.id)).json(),
+      );
+      const id = created.invitation.id;
+
+      const resent = await request(
+        `${invitationsPath(patient.id)}/${id}/resend`,
+        token,
+        { method: 'POST' },
+      );
+      expect(resent.status).toBe(200);
+      const resentBody = portalInvitationWithLinkSchema.parse(
+        await resent.json(),
+      );
+      expect(resentBody.link).not.toBe(created.link);
+      const [row] = await storedInvitations(patient.id);
+      expect(row.tokenHash).toBe(
+        hashOpaqueToken(resentBody.link.slice(LINK_PREFIX.length)),
+      );
+
+      const cancelled = await request(
+        `${invitationsPath(patient.id)}/${id}/cancel`,
+        token,
+        { method: 'POST' },
+      );
+      expect(cancelled.status).toBe(204);
+      await expect(
+        (await request(invitationsPath(patient.id), token)).json(),
+      ).resolves.toEqual({ invitation: null });
+      expect((await invite(token, patient.id)).status).toBe(201);
+    });
+
+    it('lets an assistant read but not invite', async () => {
+      const { clinic } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const assistant = await insertUser(connection.db);
+      await insertMembership(connection.db, assistant.id, clinic.id, {
+        role: 'assistant',
+      });
+      const token = await signedIn(assistant.id);
+
+      const read = await request(invitationsPath(patient.id), token);
+      const created = await invite(token, patient.id);
+
+      expect(read.status).toBe(200);
+      expect(created.status).toBe(403);
+      await expect(storedInvitations(patient.id)).resolves.toEqual([]);
+    });
+
+    it("answers another clinic's patient exactly as a missing one", async () => {
+      const { token } = await staffUser();
+      const other = await staffUser();
+      const foreign = await insertPatient(connection.db, other.clinic.id);
+
+      const foreignRead = await request(invitationsPath(foreign.id), token);
+      const missingRead = await request(invitationsPath(UNKNOWN_ID), token);
+      const foreignInvite = await invite(token, foreign.id);
+
+      expect(foreignRead.status).toBe(404);
+      expect(missingRead.status).toBe(404);
+      await expect(errorCode(foreignRead)).resolves.toBe(
+        await errorCode(missingRead),
+      );
+      expect(foreignInvite.status).toBe(404);
+      await expect(storedInvitations(foreign.id)).resolves.toEqual([]);
+    });
+
+    it("cannot resend or cancel another clinic's invitation", async () => {
+      const owner = await staffUser();
+      const patient = await insertPatient(connection.db, owner.clinic.id);
+      const created = portalInvitationWithLinkSchema.parse(
+        await (await invite(owner.token, patient.id)).json(),
+      );
+      const intruder = await staffUser();
+      const path = `${invitationsPath(patient.id)}/${created.invitation.id}`;
+
+      const resent = await request(`${path}/resend`, intruder.token, {
+        method: 'POST',
+      });
+      const cancelled = await request(`${path}/cancel`, intruder.token, {
+        method: 'POST',
+      });
+
+      expect(resent.status).toBe(404);
+      expect(cancelled.status).toBe(404);
+      const [row] = await storedInvitations(patient.id);
+      expect(row.cancelledAt).toBeNull();
+      expect(row.tokenHash).toBe(
+        hashOpaqueToken(created.link.slice(LINK_PREFIX.length)),
+      );
+    });
+
+    it('rejects an invitation from another origin', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+
+      const response = await invite(token, patient.id, 'laura@example.com', {
+        origin: 'https://evil.example',
+      });
+
+      expect(response.status).toBe(403);
+      await expect(storedInvitations(patient.id)).resolves.toEqual([]);
     });
   });
 
