@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthMembership } from '@nutri/schemas';
+import type { AuthMembership, MembershipRole } from '@nutri/schemas';
 import type { Transaction } from '../../database/transaction-runner';
 import { ClinicsRepository } from './clinics.repository';
 import { MembershipsRepository } from './memberships.repository';
@@ -40,6 +40,14 @@ export class ClinicsService {
    */
   findClinicIdForUser(userId: string): Promise<string | null> {
     return this.membershipsRepository.findFirstClinicIdByUser(userId);
+  }
+
+  /** The user's role in the clinic, or `null` without a membership there. */
+  findRoleInClinic(
+    userId: string,
+    clinicId: string,
+  ): Promise<MembershipRole | null> {
+    return this.membershipsRepository.findRole(userId, clinicId);
   }
 
   /** The clinics the user works in; empty for anyone else. */

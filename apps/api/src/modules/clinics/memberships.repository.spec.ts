@@ -124,4 +124,25 @@ describe('MembershipsRepository', () => {
 
     await expect(repository.findAllByUser(other.id)).resolves.toEqual([]);
   });
+
+  it("finds the user's role in the clinic", async () => {
+    const clinic = await insertClinic(connection.db);
+    const user = await insertUser(connection.db);
+    await insertMembership(connection.db, user.id, clinic.id, {
+      role: 'assistant',
+    });
+
+    await expect(repository.findRole(user.id, clinic.id)).resolves.toBe(
+      'assistant',
+    );
+  });
+
+  it('finds no role in a clinic the user does not belong to', async () => {
+    const clinic = await insertClinic(connection.db);
+    const otherClinic = await insertClinic(connection.db);
+    const user = await insertUser(connection.db);
+    await insertMembership(connection.db, user.id, otherClinic.id);
+
+    await expect(repository.findRole(user.id, clinic.id)).resolves.toBeNull();
+  });
 });
