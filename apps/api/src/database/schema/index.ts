@@ -12,5 +12,6 @@ export * from './memberships';
 export * from './notes';
 export * from './nutrition-histories';
 export * from './patient-access';
+export * from './portal-invitations';
 export * from './patients';
 export * from './users';
