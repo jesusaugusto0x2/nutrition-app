@@ -17,6 +17,10 @@ export const apiErrorCodeSchema = z.enum([
   'FORBIDDEN',
   'NOT_FOUND',
   'CONFLICT',
+  /** The invited email already has access to this patient in the portal. */
+  'ALREADY_HAS_ACCESS',
+  /** The patient already has a pending portal invitation. */
+  'INVITATION_PENDING',
   /** Rate limited; the `Retry-After` header says when to try again. */
   'TOO_MANY_REQUESTS',
   'INTERNAL_ERROR',
