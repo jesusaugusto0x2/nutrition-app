@@ -41,7 +41,8 @@ libs/shared/utils   Pure domain calculations (@nutri/utils)
 
 - **Modular monolith.** One Nest module per domain under `src/modules`
   (`clinics`, `patients`, `consultations`, `notes`, `nutrition-history`,
-  `home`, `portal`). Cross-cutting code lives in `config`, `database`,
+  `home`, and `portal`: grants, invitations and the read-only portal API,
+  see [portal.md](portal.md)). Cross-cutting code lives in `config`, `database`,
   `common`, `health`, `auth` and `mail`.
 - **Layers: controller → service → repository.** Controllers only deal with
   HTTP (routing, DTOs, status codes). Services hold business rules and map

@@ -40,8 +40,15 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1796485954167,
-      "tag": "0005_patient_access_portal_columns",
+      "when": 1796485976354,
+      "tag": "0005_portal_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796488344375,
+      "tag": "0006_patient_access_portal_columns",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "id": "ae648948-70e8-4dc6-895e-ef103cc7d50b",
+  "id": "6e83dfee-b286-4f59-9176-4e9529099272",
   "prevId": "c1e25c4b-cf7e-4a39-82cf-885c00d8e11d",
   "version": "7",
   "dialect": "postgresql",
@@ -956,24 +956,6 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "invited_by_user_id": {
-          "name": "invited_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_accessed_at": {
-          "name": "last_accessed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1019,19 +1001,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "patient_access_invited_by_user_id_users_id_fk": {
-          "name": "patient_access_invited_by_user_id_users_id_fk",
-          "tableFrom": "patient_access",
-          "tableTo": "users",
-          "columnsFrom": [
-            "invited_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1047,6 +1016,192 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.portal_invitations": {
+      "name": "portal_invitations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "patient_id": {
+          "name": "patient_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clinic_id": {
+          "name": "clinic_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_email": {
+          "name": "invited_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invitee_type": {
+          "name": "invitee_type",
+          "type": "patient_access_relationship",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "portal_invitations_one_open_per_patient": {
+          "name": "portal_invitations_one_open_per_patient",
+          "columns": [
+            {
+              "expression": "patient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"portal_invitations\".\"accepted_at\" is null and \"portal_invitations\".\"cancelled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "portal_invitations_clinic_id_index": {
+          "name": "portal_invitations_clinic_id_index",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "portal_invitations_clinic_id_clinics_id_fk": {
+          "name": "portal_invitations_clinic_id_clinics_id_fk",
+          "tableFrom": "portal_invitations",
+          "tableTo": "clinics",
+          "columnsFrom": [
+            "clinic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "portal_invitations_created_by_user_id_users_id_fk": {
+          "name": "portal_invitations_created_by_user_id_users_id_fk",
+          "tableFrom": "portal_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "portal_invitations_patient_id_clinic_id_patients_id_clinic_id_fk": {
+          "name": "portal_invitations_patient_id_clinic_id_patients_id_clinic_id_fk",
+          "tableFrom": "portal_invitations",
+          "tableTo": "patients",
+          "columnsFrom": [
+            "patient_id",
+            "clinic_id"
+          ],
+          "columnsTo": [
+            "id",
+            "clinic_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "portal_invitations_token_hash_unique": {
+          "name": "portal_invitations_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "portal_invitations_invited_email_normalized_check": {
+          "name": "portal_invitations_invited_email_normalized_check",
+          "value": "\"portal_invitations\".\"invited_email\" = lower(btrim(\"portal_invitations\".\"invited_email\"))"
+        },
+        "portal_invitations_single_outcome_check": {
+          "name": "portal_invitations_single_outcome_check",
+          "value": "\"portal_invitations\".\"accepted_at\" is null or \"portal_invitations\".\"cancelled_at\" is null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.patients": {
