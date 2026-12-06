@@ -59,6 +59,9 @@ function stubProfileApi(consultations: Consultation[] = [consultation]) {
     [`/api/clinic/patients/${patient.id}/consultations`]: () =>
       json(200, consultations),
     [`/api/clinic/patients/${patient.id}/notes`]: () => json(200, []),
+    [`/api/clinic/patients/${patient.id}/portal-access`]: () => json(200, []),
+    [`/api/clinic/patients/${patient.id}/portal-invitations`]: () =>
+      json(200, { invitation: null }),
   });
 }
 
