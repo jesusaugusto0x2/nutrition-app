@@ -5,10 +5,13 @@ import {
   apiErrorSchema,
   authMeSchema,
   type AuthUser,
+  portalAccessSchema,
   portalInvitationWithLinkSchema,
+  portalMeSchema,
+  portalProgressSchema,
 } from '@nutri/schemas';
 import cookieParser from 'cookie-parser';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { AppModule } from './app.module';
 import { AUTH_CLEANUP_JOB } from './auth/cleanup/auth-cleanup.job';
 import { PasswordHasher } from './auth/passwords/password-hasher';
@@ -24,6 +27,7 @@ import type { DatabaseConnection } from './database/client';
 import { DATABASE_CONNECTION } from './database/database.tokens';
 import {
   nutritionHistories,
+  patientAccess,
   patients,
   portalInvitations,
   sessions as sessionsTable,
@@ -45,8 +49,8 @@ const APP_ORIGIN = 'https://app.example.com';
 const PASSWORD = 'correct horse battery staple';
 const UNKNOWN_ID = '00000000-0000-4000-8000-0000000000ff';
 
-// No real route uses these yet: one has no access decorator at all, and the
-// portal has no endpoints.
+// Probes for guard behavior that no real route shows on its own: one has no
+// access decorator at all, the other only exposes what the portal guard sets.
 @Controller('test-probe')
 class ProbeController {
   @Get('session-only')
@@ -624,6 +628,363 @@ describe('AppModule', () => {
     });
   });
 
+  describe('portal API', () => {
+    /**
+     * A patient with everything the portal must never show: phone, address,
+     * consultation notes and a nutrition history with diagnoses.
+     */
+    async function patientWithClinicalData(clinicId: string) {
+      const patient = await insertPatient(connection.db, clinicId, {
+        firstName: 'Laura',
+        lastName: 'Méndez',
+        phone: '0414-555-0132',
+        address: 'SECRET-ADDRESS',
+      });
+      await insertConsultation(connection.db, clinicId, patient.id, {
+        date: '2026-03-10',
+        weightKg: 72.4,
+        heightM: 1.62,
+        waistCm: 84,
+        notes: 'SECRET-CONSULTATION-NOTE',
+      });
+      await insertConsultation(connection.db, clinicId, patient.id, {
+        date: '2026-06-02',
+        weightKg: 66.9,
+        notes: 'SECRET-SECOND-NOTE',
+      });
+      await connection.db.insert(nutritionHistories).values({
+        patientId: patient.id,
+        clinicId,
+        historyDate: '2026-03-10',
+        clinicalDiagnosis: 'SECRET-CLINICAL-DIAGNOSIS',
+        nutritionalDiagnosis: 'SECRET-NUTRITIONAL-DIAGNOSIS',
+        observations: 'SECRET-OBSERVATIONS',
+      });
+      return patient;
+    }
+
+    /** A portal user with a grant to a patient full of clinical data. */
+    async function grantedUser(relationship: 'self' | 'guardian' = 'self') {
+      const clinic = await insertClinic(connection.db, 'Nutrición Rojas');
+      const inviter = await insertUser(connection.db, { name: 'Carmen Rojas' });
+      await insertMembership(connection.db, inviter.id, clinic.id);
+      const patient = await patientWithClinicalData(clinic.id);
+      const user = await insertUser(connection.db);
+      const access = await insertPatientAccess(
+        connection.db,
+        user.id,
+        patient.id,
+        { relationship, invitedByUserId: inviter.id },
+      );
+      return {
+        clinic,
+        patient,
+        user,
+        access,
+        token: await signedIn(user.id),
+      };
+    }
+
+    describe('GET /api/portal/patients/:patientId/progress', () => {
+      it('returns only shareable consultation data, newest first', async () => {
+        const { patient, token } = await grantedUser();
+
+        const response = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(200);
+        const raw = await response.text();
+        expect(raw).not.toMatch(/SECRET/);
+        const body = portalProgressSchema.strict().parse(JSON.parse(raw));
+        expect(body.patientId).toBe(patient.id);
+        expect(body.consultations.map((row) => row.date)).toEqual([
+          '2026-06-02',
+          '2026-03-10',
+        ]);
+        for (const consultation of body.consultations) {
+          expect(Object.keys(consultation).sort()).toEqual([
+            'armCm',
+            'date',
+            'heightM',
+            'hipCm',
+            'id',
+            'legCm',
+            'waistCm',
+            'weightKg',
+          ]);
+        }
+      });
+
+      it("answers 404 for another user's patient", async () => {
+        const { token } = await grantedUser();
+        const stranger = await grantedUser();
+
+        const response = await request(
+          `portal/patients/${stranger.patient.id}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(404);
+        expect(await response.text()).not.toMatch(/SECRET/);
+      });
+
+      it('answers 404 for an unknown patient id', async () => {
+        const { token } = await grantedUser();
+
+        const response = await request(
+          `portal/patients/${UNKNOWN_ID}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(404);
+      });
+
+      it('answers 400 for a malformed patient id', async () => {
+        const { token } = await grantedUser();
+
+        const response = await request(
+          'portal/patients/not-a-uuid/progress',
+          token,
+        );
+
+        expect(response.status).toBe(400);
+      });
+
+      it('answers 404 for a revoked grant while another grant stays active', async () => {
+        const { user, patient, access, token } = await grantedUser();
+        const other = await grantedUser();
+        await insertPatientAccess(connection.db, user.id, other.patient.id);
+        await connection.db
+          .update(patientAccess)
+          .set({ revokedAt: new Date() })
+          .where(eq(patientAccess.id, access.id));
+
+        const revoked = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+        const active = await request(
+          `portal/patients/${other.patient.id}/progress`,
+          token,
+        );
+
+        expect(revoked.status).toBe(404);
+        expect(active.status).toBe(200);
+      });
+
+      it('answers 403 once the only grant is revoked', async () => {
+        const { patient, access, token } = await grantedUser();
+        await connection.db
+          .update(patientAccess)
+          .set({ revokedAt: new Date() })
+          .where(eq(patientAccess.id, access.id));
+
+        const response = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(403);
+      });
+
+      it('answers 404 for a soft-deleted patient while another grant stays active', async () => {
+        const { user, patient, token } = await grantedUser();
+        const other = await grantedUser();
+        await insertPatientAccess(connection.db, user.id, other.patient.id);
+        await connection.db
+          .update(patients)
+          .set({ deletedAt: new Date() })
+          .where(eq(patients.id, patient.id));
+
+        const response = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(404);
+      });
+
+      it('records the last access of the grant', async () => {
+        const { patient, access, token } = await grantedUser();
+
+        await request(`portal/patients/${patient.id}/progress`, token);
+
+        const [row] = await connection.db
+          .select({ lastAccessedAt: patientAccess.lastAccessedAt })
+          .from(patientAccess)
+          .where(eq(patientAccess.id, access.id));
+        expect(row.lastAccessedAt).toBeInstanceOf(Date);
+      });
+
+      it('answers 403 to a staff user without grants', async () => {
+        const { token } = await staffUser();
+        const { patient } = await grantedUser();
+
+        const response = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(403);
+      });
+    });
+
+    describe('GET /api/portal/me', () => {
+      it('lists one profile per active grant, across clinics', async () => {
+        const { user, patient, clinic, token } = await grantedUser();
+        const other = await grantedUser();
+        await insertPatientAccess(connection.db, user.id, other.patient.id, {
+          relationship: 'guardian',
+        });
+
+        const response = await request('portal/me', token);
+
+        expect(response.status).toBe(200);
+        const raw = await response.text();
+        expect(raw).not.toMatch(/SECRET|0414-555/);
+        expect(portalMeSchema.strict().parse(JSON.parse(raw))).toEqual({
+          profiles: [
+            {
+              patientId: patient.id,
+              firstName: 'Laura',
+              lastName: 'Méndez',
+              birthDate: patient.birthDate,
+              relationship: 'self',
+              clinicName: clinic.name,
+              invitedByName: 'Carmen Rojas',
+            },
+            {
+              patientId: other.patient.id,
+              firstName: 'Laura',
+              lastName: 'Méndez',
+              birthDate: other.patient.birthDate,
+              relationship: 'guardian',
+              clinicName: other.clinic.name,
+              invitedByName: null,
+            },
+          ],
+        });
+      });
+    });
+
+    describe('clinic side', () => {
+      it("lists the patient's active grants", async () => {
+        const { clinic, patient, user, access } = await grantedUser();
+        const owner = await insertUser(connection.db);
+        await insertMembership(connection.db, owner.id, clinic.id);
+
+        const response = await request(
+          `clinic/patients/${patient.id}/portal-access`,
+          await signedIn(owner.id),
+        );
+
+        expect(response.status).toBe(200);
+        expect(portalAccessSchema.array().parse(await response.json())).toEqual(
+          [
+            {
+              id: access.id,
+              name: user.name,
+              email: user.email,
+              relationship: 'self',
+              activeSince: access.createdAt.toISOString(),
+              lastAccessedAt: null,
+            },
+          ],
+        );
+      });
+
+      it("answers 404 for another clinic's patient", async () => {
+        const { patient, access } = await grantedUser();
+        const { token } = await staffUser();
+
+        const list = await request(
+          `clinic/patients/${patient.id}/portal-access`,
+          token,
+        );
+        const revoke = await request(
+          `clinic/patients/${patient.id}/portal-access/${access.id}/revoke`,
+          token,
+          { method: 'POST' },
+        );
+
+        expect(list.status).toBe(404);
+        expect(revoke.status).toBe(404);
+        const [row] = await connection.db
+          .select({ revokedAt: patientAccess.revokedAt })
+          .from(patientAccess)
+          .where(eq(patientAccess.id, access.id));
+        expect(row.revokedAt).toBeNull();
+      });
+
+      it('lets a nutritionist revoke, which ends portal access at once', async () => {
+        const { clinic, patient, access, token } = await grantedUser();
+        const nutritionist = await insertUser(connection.db);
+        await insertMembership(connection.db, nutritionist.id, clinic.id, {
+          role: 'nutritionist',
+        });
+
+        const revoke = await request(
+          `clinic/patients/${patient.id}/portal-access/${access.id}/revoke`,
+          await signedIn(nutritionist.id),
+          { method: 'POST' },
+        );
+        const progress = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+
+        expect(revoke.status).toBe(204);
+        expect(progress.status).toBe(403);
+      });
+
+      it('forbids an assistant from revoking', async () => {
+        const { clinic, patient, access } = await grantedUser();
+        const assistant = await insertUser(connection.db);
+        await insertMembership(connection.db, assistant.id, clinic.id, {
+          role: 'assistant',
+        });
+
+        const response = await request(
+          `clinic/patients/${patient.id}/portal-access/${access.id}/revoke`,
+          await signedIn(assistant.id),
+          { method: 'POST' },
+        );
+
+        expect(response.status).toBe(403);
+      });
+
+      it('answers 404 when revoking twice', async () => {
+        const { clinic, patient, access } = await grantedUser();
+        const owner = await insertUser(connection.db);
+        await insertMembership(connection.db, owner.id, clinic.id);
+        const token = await signedIn(owner.id);
+        const path = `clinic/patients/${patient.id}/portal-access/${access.id}/revoke`;
+
+        const first = await request(path, token, { method: 'POST' });
+        const second = await request(path, token, { method: 'POST' });
+
+        expect(first.status).toBe(204);
+        expect(second.status).toBe(404);
+      });
+
+      it('rejects a revoke without the app origin (CSRF)', async () => {
+        const { clinic, patient, access } = await grantedUser();
+        const owner = await insertUser(connection.db);
+        await insertMembership(connection.db, owner.id, clinic.id);
+
+        const response = await request(
+          `clinic/patients/${patient.id}/portal-access/${access.id}/revoke`,
+          await signedIn(owner.id),
+          { method: 'POST', headers: { origin: 'https://evil.example.com' } },
+        );
+
+        expect(response.status).toBe(403);
+      });
+    });
+  });
+
   describe('GET /api/auth/me', () => {
     async function me(token: string) {
       const response = await request('auth/me', token);
@@ -664,10 +1025,46 @@ describe('AppModule', () => {
           name: user.name,
           emailVerified: false,
         },
+        signInMethods: [],
         memberships: [
           { clinicId: clinic.id, clinicName: clinic.name, role: 'owner' },
         ],
         patientAccess: [],
+        portalAccessEnded: false,
+      });
+    });
+
+    it('lists how the user signs in', async () => {
+      const user = await insertUser(connection.db, { passwordHash });
+
+      await expect(me(await signedIn(user.id))).resolves.toMatchObject({
+        signInMethods: ['password'],
+      });
+    });
+
+    it('marks the portal access as ended once every grant is revoked', async () => {
+      const { user, patient, token } = await portalUser();
+      await connection.db
+        .update(patientAccess)
+        .set({ revokedAt: new Date() })
+        .where(
+          and(
+            eq(patientAccess.userId, user.id),
+            eq(patientAccess.patientId, patient.id),
+          ),
+        );
+
+      await expect(me(token)).resolves.toMatchObject({
+        patientAccess: [],
+        portalAccessEnded: true,
+      });
+    });
+
+    it('does not mark a new account as having lost portal access', async () => {
+      const user = await insertUser(connection.db);
+
+      await expect(me(await signedIn(user.id))).resolves.toMatchObject({
+        portalAccessEnded: false,
       });
     });
 

@@ -19,6 +19,8 @@ const staff: AuthMe = {
       role: 'owner',
     },
   ],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
   patientAccess: [],
 };
 

@@ -13,6 +13,7 @@ describe('ClinicsService', () => {
     create: vi.fn(),
     findFirstClinicIdByUser: vi.fn(),
     findAllByUser: vi.fn(),
+    findRole: vi.fn(),
   };
   let service: ClinicsService;
 
@@ -66,5 +67,14 @@ describe('ClinicsService', () => {
       membership,
     ]);
     expect(repository.findAllByUser).toHaveBeenCalledWith(USER_ID, undefined);
+  });
+
+  it("finds the user's role in a clinic", async () => {
+    repository.findRole.mockResolvedValue('nutritionist');
+
+    await expect(service.findRoleInClinic(USER_ID, CLINIC_ID)).resolves.toBe(
+      'nutritionist',
+    );
+    expect(repository.findRole).toHaveBeenCalledWith(USER_ID, CLINIC_ID);
   });
 });

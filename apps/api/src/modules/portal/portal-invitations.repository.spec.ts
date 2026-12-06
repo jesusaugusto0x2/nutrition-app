@@ -296,6 +296,20 @@ describe('PortalInvitationsRepository', () => {
       ).resolves.toBe(true);
     });
 
+    it('is false for a revoked grant, so that person can be invited again', async () => {
+      const { clinic, patient } = await setUp();
+      const user = await insertUser(connection.db, {
+        email: 'revoked@example.com',
+      });
+      await insertPatientAccess(connection.db, user.id, patient.id, {
+        revokedAt: new Date('2026-11-01T00:00:00.000Z'),
+      });
+
+      await expect(
+        repository.hasAccess(clinic.id, patient.id, 'revoked@example.com'),
+      ).resolves.toBe(false);
+    });
+
     it('is false for a grant to another patient', async () => {
       const { clinic, patient } = await setUp();
       const otherPatient = await insertPatient(connection.db, clinic.id);

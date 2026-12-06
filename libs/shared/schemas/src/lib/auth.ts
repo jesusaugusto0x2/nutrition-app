@@ -45,6 +45,9 @@ export const authMembershipSchema = z.object({
   role: membershipRoleSchema,
 });
 
+/** How an account can sign in: a password, Google, or both. */
+export const signInMethodSchema = z.enum(['password', 'google']);
+
 /** A patient the signed-in user can see in the portal. */
 export const authPatientAccessSchema = z.object({
   patientId: idSchema,
@@ -59,8 +62,15 @@ export const authPatientAccessSchema = z.object({
  */
 export const authMeSchema = z.object({
   user: authUserSchema,
+  /** How the user can sign in, for the account screens. */
+  signInMethods: z.array(signInMethodSchema),
   memberships: z.array(authMembershipSchema),
   patientAccess: z.array(authPatientAccessSchema),
+  /**
+   * The user had portal access and lost all of it (every grant revoked or its
+   * patient deleted). The web app shows «Sin acceso» instead of onboarding.
+   */
+  portalAccessEnded: z.boolean(),
 });
 
 export type MembershipRole = z.infer<typeof membershipRoleSchema>;
@@ -68,6 +78,7 @@ export type PatientRelationship = z.infer<typeof patientRelationshipSchema>;
 export type AuthMembership = z.infer<typeof authMembershipSchema>;
 export type AuthPatientAccess = z.infer<typeof authPatientAccessSchema>;
 export type AuthMe = z.infer<typeof authMeSchema>;
+export type SignInMethod = z.infer<typeof signInMethodSchema>;
 
 /**
  * Longest password accepted. Hashing cost grows with input length, so an

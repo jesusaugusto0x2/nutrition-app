@@ -159,13 +159,10 @@ export class PortalInvitationsRepository {
   }
 
   /**
-   * Whether the account with this email already has a grant to this patient.
-   * It looks only at this patient of this clinic, so the answer says nothing
-   * about the account's other profiles or clinics.
-   *
-   * TODO(portal): #94 adds `patient_access.revoked_at` in parallel; whichever
-   * of #91/#94 merges second must add `isNull(patientAccess.revokedAt)` here,
-   * so a revoked person can be invited again.
+   * Whether the account with this email already has an active grant to this
+   * patient. It looks only at this patient of this clinic, so the answer says
+   * nothing about the account's other profiles or clinics. A revoked grant
+   * does not count: that person can be invited again.
    */
   async hasAccess(
     clinicId: string,
@@ -183,6 +180,7 @@ export class PortalInvitationsRepository {
           eq(patientAccess.patientId, patientId),
           eq(patients.clinicId, clinicId),
           eq(users.email, email),
+          isNull(patientAccess.revokedAt),
         ),
       )
       .limit(1);

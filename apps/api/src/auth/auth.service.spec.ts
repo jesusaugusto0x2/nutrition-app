@@ -25,7 +25,11 @@ function userRow(
 
 describe('AuthService', () => {
   let service: AuthService;
-  const credentials = { findByEmail: vi.fn(), updatePasswordHash: vi.fn() };
+  const credentials = {
+    findByEmail: vi.fn(),
+    updatePasswordHash: vi.fn(),
+    findSignInMethods: vi.fn(),
+  };
   const passwordHasher = {
     hash: vi.fn(),
     verify: vi.fn(),
@@ -34,7 +38,7 @@ describe('AuthService', () => {
   };
   const sessions = { create: vi.fn(), revokeByToken: vi.fn() };
   const clinics = { listMembershipsForUser: vi.fn() };
-  const patientAccess = { listForUser: vi.fn() };
+  const patientAccess = { listForUser: vi.fn(), hadAnyGrant: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -118,16 +122,57 @@ describe('AuthService', () => {
       lastName: 'Rojas',
       relationship: 'guardian',
     };
+    credentials.findSignInMethods.mockResolvedValue(['google']);
     clinics.listMembershipsForUser.mockResolvedValue([membership]);
     patientAccess.listForUser.mockResolvedValue([access]);
 
     await expect(service.getMe(user)).resolves.toEqual({
       user,
+      signInMethods: ['google'],
       memberships: [membership],
       patientAccess: [access],
+      portalAccessEnded: false,
     });
+    expect(credentials.findSignInMethods).toHaveBeenCalledWith(USER_ID);
     expect(clinics.listMembershipsForUser).toHaveBeenCalledWith(USER_ID);
     expect(patientAccess.listForUser).toHaveBeenCalledWith(USER_ID);
+    expect(patientAccess.hadAnyGrant).not.toHaveBeenCalled();
+  });
+
+  it('marks the portal access as ended for a user whose grants were all revoked', async () => {
+    const user = {
+      id: USER_ID,
+      email: 'ana@example.com',
+      name: 'Ana',
+      emailVerified: true,
+    };
+    credentials.findSignInMethods.mockResolvedValue(['password']);
+    clinics.listMembershipsForUser.mockResolvedValue([]);
+    patientAccess.listForUser.mockResolvedValue([]);
+    patientAccess.hadAnyGrant.mockResolvedValue(true);
+
+    await expect(service.getMe(user)).resolves.toMatchObject({
+      patientAccess: [],
+      portalAccessEnded: true,
+    });
+    expect(patientAccess.hadAnyGrant).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('does not mark a brand-new user as having lost portal access', async () => {
+    const user = {
+      id: USER_ID,
+      email: 'ana@example.com',
+      name: 'Ana',
+      emailVerified: true,
+    };
+    credentials.findSignInMethods.mockResolvedValue(['google']);
+    clinics.listMembershipsForUser.mockResolvedValue([]);
+    patientAccess.listForUser.mockResolvedValue([]);
+    patientAccess.hadAnyGrant.mockResolvedValue(false);
+
+    await expect(service.getMe(user)).resolves.toMatchObject({
+      portalAccessEnded: false,
+    });
   });
 
   it('looks the user up by normalized email', async () => {

@@ -465,9 +465,11 @@ them. Each one only reads what the one before it set:
 - **One clinic per user in the MVP.** The guard takes the oldest membership;
   choosing among several clinics needs a selector in the web app and is out
   of scope (TODO in `ClinicsService`).
-- **Portal grants are by user, across clinics,** and a soft-deleted patient
-  no longer counts as a grant. No portal endpoint exists yet; the guard is
-  tested with a probe route in `app.module.spec.ts`.
+- **Portal grants are by user, across clinics,** and neither a revoked grant
+  nor a soft-deleted patient counts. The guard also sets
+  `request.portalGrants` (with each patient's clinic, read with
+  `@PortalGrants()`). Portal endpoints and grant rules:
+  [docs/portal.md](portal.md).
 - **Lookups stay inside their module:** `ClinicsService` (memberships) and
   `PatientAccessService` (`patient_access`) are the exported entry points.
   These two repositories take a user, not a clinic, because they are how a

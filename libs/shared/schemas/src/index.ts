@@ -8,3 +8,4 @@ export * from './lib/notes.js';
 export * from './lib/nutrition-history.js';
 export * from './lib/patients.js';
 export * from './lib/portal-invitations.js';
+export * from './lib/portal.js';

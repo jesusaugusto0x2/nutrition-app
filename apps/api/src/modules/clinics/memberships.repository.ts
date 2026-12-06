@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AuthMembership } from '@nutri/schemas';
-import { asc, eq } from 'drizzle-orm';
+import type { AuthMembership, MembershipRole } from '@nutri/schemas';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Database } from '../../database/client';
 import { DATABASE } from '../../database/database.tokens';
 import { clinics, memberships } from '../../database/schema';
@@ -31,6 +31,21 @@ export class MembershipsRepository {
       .orderBy(asc(memberships.createdAt), asc(memberships.id))
       .limit(1);
     return membership?.clinicId ?? null;
+  }
+
+  /** The user's role in the clinic, or `null` without a membership there. */
+  async findRole(
+    userId: string,
+    clinicId: string,
+  ): Promise<MembershipRole | null> {
+    const [membership] = await this.db
+      .select({ role: memberships.role })
+      .from(memberships)
+      .where(
+        and(eq(memberships.userId, userId), eq(memberships.clinicId, clinicId)),
+      )
+      .limit(1);
+    return membership?.role ?? null;
   }
 
   /** Oldest first, so the first one is the clinic requests run in. */

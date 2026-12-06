@@ -23,7 +23,13 @@ function me(
   memberships: AuthMe['memberships'],
   patientAccess: AuthMe['patientAccess'],
 ): AuthMe {
-  return { user, memberships, patientAccess };
+  return {
+    user,
+    signInMethods: ['password'],
+    memberships,
+    patientAccess,
+    portalAccessEnded: false,
+  };
 }
 
 describe('homePath', () => {

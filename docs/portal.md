@@ -103,16 +103,116 @@ new invitation first closes the patient's open one if it already expired
   with the transport code only and does not fail the request: the caller
   already has the link. `pnpm mail:test` sends a patient and a guardian
   version to Mailpit.
-- **Revoked grants:** `ALREADY_HAS_ACCESS` must ignore revoked grants once
-  #94 adds `patient_access.revoked_at` (TODO in
-  `PortalInvitationsRepository.hasAccess`, for whichever of #91/#94 merges
-  second).
+- **Revoked grants** do not count for `ALREADY_HAS_ACCESS`
+  (`PortalInvitationsRepository.hasAccess` filters `revoked_at`), so a
+  person whose access was revoked can be invited again.
 
 **For #132 (accepting):** look the token up by its hash; check expiry before
 anything else, so an expired link closed by a later create still reads as
 expired; treat unknown, cancelled and replaced tokens the same («invalid»);
 accept with a conditional update on an open, unexpired row so a token grants
-once.
+once. Accepting for someone whose grant to that patient was revoked
+reactivates that row (see «Grants» below), it never inserts a second one.
+
+## Grants (`patient_access`) (#94)
+
+**Status: implemented.** Columns added by migration
+`0006_patient_access_portal_columns`:
+
+| Column               | Meaning                                                   |
+| -------------------- | --------------------------------------------------------- |
+| `revoked_at`         | Set when the clinic revokes the grant. Null while active. |
+| `last_accessed_at`   | Last time the grantee opened the profile's progress.      |
+| `invited_by_user_id` | Who sent the invitation; null for grants made before #91. |
+
+- **An active grant** is one with `revoked_at IS NULL` whose patient is not
+  soft-deleted. `PatientAccessRepository` applies that condition in every
+  lookup that serves access (`findGrantsByUser`, `findAllByUser`,
+  `findProfilesByUser`, `findActiveByPatient`).
+- **`PortalAccessGuard`** loads the active grants of the user. It sets
+  `request.portalGrants` (`{ accessId, patientId, clinicId }`) and
+  `request.portalPatientIds`, and answers 403 when there are none, so a
+  revocation takes effect on the next request without touching sessions.
+  Handlers read them with `@PortalGrants()` / `@PortalPatientIds()`; the
+  clinic of a grant always comes from the database, never from the client.
+- **`(user_id, patient_id)` stays unique.** Re-inviting someone whose grant
+  was revoked must reactivate that row (clear `revoked_at`, set the new
+  inviter), not insert a second one — #132 implements acceptance.
+- **«Último ingreso» is refreshed at most once an hour**
+  (`LAST_ACCESS_REFRESH_MS`), by the progress endpoint, so reading the portal
+  does not turn every request into a write.
+
+### `/api/auth/me` additions
+
+- `signInMethods`: `password` when the account has one, `google` when a
+  Google identity is linked. The portal account screen shows «Cómo entras»
+  from it.
+- `portalAccessEnded`: true when the user has no active grant but had at
+  least one (revoked, or its patient deleted). The web app uses it to show
+  «Sin acceso» instead of onboarding (#96). It describes only the caller's
+  own account: no detail about which grant ended. Onboarding itself still
+  only checks active grants and memberships.
+
+## Portal API (#94)
+
+**Status: implemented.** Every route is `@PortalAccess()` and GET only; each
+response is serialized with an allowlist schema from
+`libs/shared/schemas/src/lib/portal.ts`.
+
+| Route                                          | Returns                                                                                                           |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /api/portal/me`                           | `{ profiles }`: one per active grant, oldest first — patient id, names, birth date, relationship, clinic, inviter |
+| `GET /api/portal/patients/:patientId/progress` | `{ patientId, consultations }`: date, weight, height, arm, waist, leg, hip — newest first                         |
+
+- **Clinical data comes through `ConsultationsService.listByPatient`**, called
+  with the clinic of the grant. The portal never reads clinical tables with a
+  repository of its own; `toPortalConsultation` copies the allowlisted
+  fields one by one, so `notes` and any column added later stay out.
+- **Profiles join the patient and clinic names** in
+  `PatientAccessRepository.findProfilesByUser`, like `findAllByUser` already
+  did for `/api/auth/me`: names and birth date only.
+- **A patient outside the caller's active grants answers 404**, the same as
+  a missing one: another user's patient, an unknown id, a revoked grant or a
+  soft-deleted patient (while the user still has other grants; with none
+  left the guard answers 403).
+- **BMI and age are computed in the web app** from weight, height and birth
+  date (`@nutri/utils`), so minors get the pediatric note.
+- Account data (name, email, sign-in methods) comes from `/api/auth/me`, not
+  from `/api/portal/me`: the portal module cannot import the auth module
+  (the auth module already imports it).
+
+## Clinic side: who has access (#94)
+
+**Status: implemented.** Under `@ClinicAccess()`:
+
+| Route                                                                 | Who                   | Result                                                                       |
+| --------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `GET /api/clinic/patients/:patientId/portal-access`                   | any member            | active grants: name, email, relationship, active since, last access          |
+| `POST /api/clinic/patients/:patientId/portal-access/:accessId/revoke` | owner or nutritionist | 204; 403 for assistants; 404 if unknown, already revoked or another clinic's |
+
+- The role comes from `ClinicsService.findRoleInClinic`, checked in
+  `PatientAccessService.revoke` before anything else.
+- Revoking filters by clinic, patient and grant in one `UPDATE`, so a grant
+  of another clinic or another patient cannot be revoked through a valid
+  patient id.
+
+## Anti-leak contract (#94)
+
+The portal is the most sensitive surface of the product. These specs are the
+contract; do not weaken them:
+
+- `libs/shared/schemas/src/lib/portal.spec.ts`: every portal schema strips
+  notes, diagnoses, history, antecedents, phone, address and ids.
+- `apps/api/src/modules/portal/portal.service.spec.ts`: the progress built
+  from a clinic consultation with notes has exactly the allowlisted keys,
+  before and after serialization.
+- `apps/api/src/app.module.spec.ts` («portal API»): through the real guards
+  and HTTP, a patient with notes, phone, address and a nutrition history with
+  diagnoses yields no `SECRET` marker in `/api/portal/me` or `/progress`;
+  plus every isolation case (other user, unknown id, revoked, deleted,
+  another clinic, assistant, CSRF).
+- `patient-access.repository.spec.ts`: revoked grants and deleted patients
+  are excluded from every lookup on PGlite.
 
 ## FAQ
 

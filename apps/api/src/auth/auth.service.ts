@@ -101,12 +101,27 @@ export class AuthService {
     }
   }
 
-  /** The signed-in user with their own clinics and portal patients. */
+  /**
+   * The signed-in user with their own clinics and portal patients. Someone
+   * who lost every grant gets `portalAccessEnded`, so the web app shows «Sin
+   * acceso» instead of sending them to create a clinic. It only describes
+   * the user's own account: no detail about which grant ended or why.
+   */
   async getMe(user: AuthUser): Promise<AuthMe> {
-    const [memberships, patientAccess] = await Promise.all([
+    const [signInMethods, memberships, patientAccess] = await Promise.all([
+      this.credentials.findSignInMethods(user.id),
       this.clinics.listMembershipsForUser(user.id),
       this.patientAccess.listForUser(user.id),
     ]);
-    return { user, memberships, patientAccess };
+    const portalAccessEnded =
+      patientAccess.length === 0 &&
+      (await this.patientAccess.hadAnyGrant(user.id));
+    return {
+      user,
+      signInMethods,
+      memberships,
+      patientAccess,
+      portalAccessEnded,
+    };
   }
 }

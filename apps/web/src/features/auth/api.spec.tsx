@@ -39,6 +39,8 @@ const me: AuthMe = {
       role: 'owner',
     },
   ],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
   patientAccess: [],
 };
 const patient: PatientListItem = {

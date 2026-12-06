@@ -23,7 +23,13 @@ const user = {
 };
 
 /** A new account: no clinic yet, so home is onboarding. */
-const newAccount = { user, memberships: [], patientAccess: [] };
+const newAccount = {
+  user,
+  memberships: [],
+  patientAccess: [],
+  signInMethods: ['password'],
+  portalAccessEnded: false,
+};
 
 /**
  * `me` answers "signed out" until the verification signs the user in, like
