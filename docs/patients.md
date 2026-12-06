@@ -175,8 +175,9 @@ latest consultation and the (future) diagnosis chips.
   break that flow.
 - **Diagnoses come from the nutrition history (#88).** `DiagnosesCard`
   shows «Clínico» and «Nutricional» rows with the history's free text and
-  renders nothing until one is written. `PortalAccessSlot` (#92, the portal
-  access card drop-in) still renders nothing.
+  renders nothing until one is written. Below them sits the portal access
+  card (#92, `PortalAccessCard`, see [portal.md](portal.md)), also shown
+  under the empty state: inviting does not need a consultation.
 - **No consultations → designed empty state** with a «Nueva consulta»
   action; the chart falls back to `SinglePoint` with one consultation.
 - Reminder for specs: web tests resolve `@nutri/utils` from its built

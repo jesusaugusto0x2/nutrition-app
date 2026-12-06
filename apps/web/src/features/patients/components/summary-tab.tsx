@@ -24,14 +24,15 @@ import { consultationsQueryOptions } from '@/features/consultations/api';
 import { nutritionHistoryQueryOptions } from '@/features/nutrition-history/api';
 import { DiagnosesCard } from './diagnoses-card';
 import { MeasureChangesCard } from './measure-changes-card';
-import { PortalAccessSlot } from './portal-access-slot';
+import { PortalAccessCard } from '@/features/portal-access/components/portal-access-card';
 
 /**
  * Resumen tab (§9.2): the operational snapshot of the patient — initial
  * and current weight, total change with its percentage, the weight chart,
  * the latest consultation, the change of each measurement (#116) and the
- * diagnoses written in the nutrition history (#88). The
- * consultation list stays below it (see `PatientProfile`).
+ * diagnoses written in the nutrition history (#88), then the portal access
+ * card (#92), which also shows under the empty state. The consultation list
+ * stays below it (see `PatientProfile`).
  */
 export function SummaryTab({ patientId }: { patientId: string }) {
   const { data: consultations } = useSuspenseQuery(
@@ -43,21 +44,12 @@ export function SummaryTab({ patientId }: { patientId: string }) {
 
   const summary = summarizeWeightEvolution(consultations);
   if (!summary) {
+    // Access to the portal does not depend on having consultations.
     return (
-      <EmptyState
-        action={
-          <Link
-            to="/patients/$patientId/nueva-consulta"
-            params={{ patientId }}
-            className="inline-flex items-center gap-1 text-primary no-underline hover:text-primary-hover"
-          >
-            <PlusIcon aria-hidden className="size-5" />
-            {t.consultations.newConsultation}
-          </Link>
-        }
-      >
-        {t.patients.summary.empty}
-      </EmptyState>
+      <div className="space-y-5">
+        <EmptyStateWithAction patientId={patientId} />
+        <PortalAccessCard patientId={patientId} />
+      </div>
     );
   }
 
@@ -128,8 +120,27 @@ export function SummaryTab({ patientId }: { patientId: string }) {
       <MeasureChangesCard consultations={consultations} />
 
       <DiagnosesCard history={history} />
-      <PortalAccessSlot />
+      <PortalAccessCard patientId={patientId} />
     </div>
+  );
+}
+
+function EmptyStateWithAction({ patientId }: { patientId: string }) {
+  return (
+    <EmptyState
+      action={
+        <Link
+          to="/patients/$patientId/nueva-consulta"
+          params={{ patientId }}
+          className="inline-flex items-center gap-1 text-primary no-underline hover:text-primary-hover"
+        >
+          <PlusIcon aria-hidden className="size-5" />
+          {t.consultations.newConsultation}
+        </Link>
+      }
+    >
+      {t.patients.summary.empty}
+    </EmptyState>
   );
 }
 
