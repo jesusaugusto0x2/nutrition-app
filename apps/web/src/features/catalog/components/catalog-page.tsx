@@ -5,6 +5,7 @@ import { DataCatalog } from './data-catalog';
 import { FormsCatalog } from './forms-catalog';
 import { MessagesCatalog } from './messages-catalog';
 import { NavigationCatalog } from './navigation-catalog';
+import { PortalCatalog } from './portal-catalog';
 
 /** Dev-only page showing every spec component with its variants. */
 export function CatalogPage() {
@@ -31,6 +32,9 @@ export function CatalogPage() {
       </Family>
       <Family title={catalog.families.messages}>
         <MessagesCatalog />
+      </Family>
+      <Family title={catalog.families.portal}>
+        <PortalCatalog />
       </Family>
     </main>
   );

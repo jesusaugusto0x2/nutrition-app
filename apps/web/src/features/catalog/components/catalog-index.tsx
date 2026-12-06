@@ -72,6 +72,15 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['confirm-dialog', components.confirmDialog],
     ],
   },
+  {
+    family: families.portal,
+    sections: [
+      ['portal-profile', components.portalProfile],
+      ['portal-notes', components.portalNotes],
+      ['portal-records', components.portalRecords],
+      ['portal-account', components.portalAccount],
+    ],
+  },
 ];
 
 /** Collapsible table of contents linking to every section. */
