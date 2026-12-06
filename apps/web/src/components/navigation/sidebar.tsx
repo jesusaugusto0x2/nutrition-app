@@ -32,6 +32,7 @@ export function Sidebar({
   comingSoon = true,
   comingSoonTo,
   account,
+  brandSubtitle,
   className,
 }: {
   items?: readonly NavItem[];
@@ -46,6 +47,8 @@ export function Sidebar({
   comingSoonTo?: LinkProps['to'];
   /** Who is signed in, with «Cerrar sesión». */
   account?: ReactNode;
+  /** Under the brand; `null` hides the staff tagline (the portal). */
+  brandSubtitle?: string | null;
   className?: string;
 }) {
   return (
@@ -56,7 +59,7 @@ export function Sidebar({
         className,
       )}
     >
-      <Brand variant="menu" className="px-2" />
+      <Brand variant="menu" subtitle={brandSubtitle} className="px-2" />
       {header}
       <ul className="flex flex-col gap-1">
         {items.map((item) => (

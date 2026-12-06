@@ -57,8 +57,9 @@ export function HomeScreen({
 
       {summary ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatCard
+              dense
               label={t.portal.home.currentWeight}
               value={formatQuantityWithUnit(summary.current.weightKg, 'weight')}
               context={t.portal.home.consultationOf(
@@ -70,6 +71,7 @@ export function HomeScreen({
               guardian={guardian}
             />
             <StatCard
+              dense
               label={t.portal.home.bmi}
               value={
                 summary.bmi === null
@@ -81,6 +83,7 @@ export function HomeScreen({
               }
             />
             <StatCard
+              dense
               label={t.portal.home.lastConsultation}
               value={formatDate(summary.latest.date)}
               context={`${t.portal.home.daysAgo(summary.latest.daysAgo)} · ${t.portal.home.consultations(summary.latest.count)}`}
@@ -133,6 +136,7 @@ function TotalChangeStat({
   if (!totalChange) {
     return (
       <StatCard
+        dense
         label={t.portal.home.totalChange}
         value={t.common.notAvailable}
         context={t.portal.home.noChangeYet}
@@ -153,6 +157,7 @@ function TotalChangeStat({
 
   return (
     <StatCard
+      dense
       label={t.portal.home.totalChange}
       value={formatQuantityChange(totalChange.changeKg, 'weight')}
       context={t.portal.home.changeSince(phrase, formatDate(totalChange.since))}

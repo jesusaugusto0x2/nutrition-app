@@ -138,6 +138,7 @@ export function PortalShell({
         activeKey={activeKey}
         keepSearch
         comingSoon={false}
+        brandSubtitle={null}
         header={<ClinicBlock profile={profile} />}
         account={<SidebarAccount />}
         className="hidden md:flex md:flex-[1_1_var(--spacing-sidebar)]"
