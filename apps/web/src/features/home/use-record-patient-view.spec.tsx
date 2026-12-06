@@ -51,6 +51,9 @@ function openProfile(views: () => Response = noContent) {
       json(200, { history: null }),
     [`/api/clinic/patients/${patient.id}/consultations`]: () => json(200, []),
     [`/api/clinic/patients/${patient.id}/notes`]: () => json(200, []),
+    [`/api/clinic/patients/${patient.id}/portal-access`]: () => json(200, []),
+    [`/api/clinic/patients/${patient.id}/portal-invitations`]: () =>
+      json(200, { invitation: null }),
     [viewsPath]: views,
   });
   openApp(`/patients/${patient.id}`);

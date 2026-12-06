@@ -17,6 +17,7 @@ export const es = {
     errorDescription: 'No pudimos cargar la información. Intenta de nuevo.',
     notFoundTitle: 'Página no encontrada',
     notFoundDescription: 'La página que buscas no existe.',
+    todayDate: (date: string) => `Hoy, ${date}`,
     goHome: 'Ir al inicio',
     yes: 'Sí',
     no: 'No',
@@ -340,6 +341,93 @@ export const es = {
     deleteOf: (date: string) => `Eliminar nota del ${date}`,
     deleteTitle: '¿Eliminar esta nota?',
     deleteDescription: 'La nota dejará de aparecer en la ficha del paciente.',
+  },
+  portalAccess: {
+    title: 'Acceso al portal',
+    noAccess: 'Sin acceso',
+    newInvitation: 'Nueva invitación',
+    pending: 'Pendiente',
+    counts: (active: number, pending: number) =>
+      [
+        active > 0 && `${active} ${active === 1 ? 'activo' : 'activos'}`,
+        pending > 0 && `${pending} pendiente`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    nobodyYet: (firstName: string) =>
+      `Nadie puede ver todavía el progreso de ${firstName} en línea.`,
+    whatTheySee:
+      'En el portal se ve el peso, las medidas, el IMC y las fechas de consulta, solo para leer. Nunca se ven diagnósticos, antecedentes ni notas.',
+    invite: 'Invitar al portal',
+    inviteAnother: 'Invitar a otra persona',
+    inviteAnotherBlocked:
+      'Ya hay una invitación pendiente. Cancélala o espera a que la acepten para invitar a otra persona.',
+    whoLabel: '¿Quién va a usar el portal?',
+    whoRequired: 'Elige quién va a usar el portal.',
+    selfFemale: 'La propia paciente',
+    selfMale: 'El propio paciente',
+    guardianOption: 'Un representante',
+    whoHelp:
+      'Un representante es la madre, el padre o un tutor. Cada persona entra con su propio email.',
+    emailLabel: 'Email de quien va a entrar',
+    emailPlaceholder: 'nombre@correo.com',
+    emailRequired: 'Escribe el email.',
+    emailInvalid: 'Revisa el email: debe verse como nombre@correo.com',
+    alreadyHasAccess: 'Este email ya tiene acceso a esta ficha.',
+    inviteHintEmail:
+      'Le llegará un email con un enlace para crear su acceso o, si ya tiene cuenta, para sumar este perfil. El enlace vence en 7 días.',
+    inviteHintLink:
+      'Te mostraremos un enlace para que se lo envíes, por ejemplo por WhatsApp. Con él crea su acceso o, si ya tiene cuenta, suma este perfil. El enlace vence en 7 días.',
+    sendEmail: 'Enviar invitación',
+    createLink: 'Crear invitación',
+    cancel: 'Cancelar',
+    pendingExists: 'Ya hay una invitación pendiente.',
+    pendingExistsDescription:
+      'Actualizamos la tarjeta: reenvíala o cancélala para invitar a otra persona.',
+    createFailed: 'No pudimos crear la invitación.',
+    tryAgain: 'Inténtalo de nuevo.',
+    sentTo: (email: string) => `Invitación enviada a ${email}`,
+    createdFor: (email: string) => `Invitación creada para ${email}`,
+    expiresOn: (date: string) => `Vence el ${date}.`,
+    linkLabel: 'Enlace de invitación',
+    copyLink: 'Copiar enlace',
+    copied: 'Enlace copiado',
+    copyFailed: 'No pudimos copiarlo. Selecciona el enlace y cópialo a mano.',
+    linkOnce: 'Cópialo ahora: este enlace no se volverá a mostrar.',
+    linkLostEmail: 'Si se pierde, usa «Reenviar» y se creará uno nuevo.',
+    linkLostLink: 'Si se pierde, usa «Nuevo enlace» y se creará uno nuevo.',
+    linkShare:
+      'Puedes mandarlo por WhatsApp. Solo funciona con el email invitado.',
+    done: 'Listo',
+    relationship: {
+      self: 'Paciente',
+      guardian: 'Representante',
+    },
+    email: 'Email',
+    activeSince: 'Activo desde',
+    lastAccess: 'Último ingreso',
+    neverAccessed: 'Todavía no entra',
+    revoke: 'Revocar',
+    revokeOf: (name: string) => `Revocar acceso de ${name}`,
+    revokeTitle: (name: string) => `¿Revocar el acceso de ${name}?`,
+    revokeDescription: (name: string, patientFirstName: string) =>
+      `${name} dejará de ver el progreso de ${patientFirstName} en el portal desde ahora. Sus otros perfiles, si los tiene, no cambian. Puedes volver a invitar a esta persona cuando quieras.`,
+    revokeConfirm: 'Revocar acceso',
+    goBack: 'No, volver',
+    pendingSentEmail: (relationship: string, sent: string, expires: string) =>
+      `${relationship} · enviada el ${sent} · vence el ${expires}`,
+    pendingSentLink: (relationship: string, sent: string, expires: string) =>
+      `${relationship} · creada el ${sent} · vence el ${expires}`,
+    resendEmail: 'Reenviar',
+    resendLink: 'Nuevo enlace',
+    cancelInvitation: 'Cancelar invitación',
+    cancelTitle: '¿Cancelar la invitación?',
+    cancelDescription: (email: string) =>
+      `El enlace de la invitación a ${email} dejará de funcionar. Podrás invitar a otra persona en cuanto la canceles.`,
+    actionFailed: 'No pudimos completar la acción.',
+    actionFailedDescription:
+      'Actualizamos la tarjeta: revísala y vuelve a intentarlo.',
+    loadFailed: 'No pudimos cargar el acceso al portal.',
   },
   trend: {
     down: (amount: string) => `Bajó ${amount}`,

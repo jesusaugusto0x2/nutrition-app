@@ -3,6 +3,7 @@ import {
   formatChange,
   formatCountdown,
   formatDate,
+  formatDateOrToday,
   formatDecimal,
   formatMeasurement,
   formatPercentChange,
@@ -26,6 +27,22 @@ describe('formatDate', () => {
 
   it('rejects invalid input', () => {
     expect(() => formatDate('not a date')).toThrow(RangeError);
+  });
+});
+
+describe('formatDateOrToday', () => {
+  const now = new Date(2026, 11, 5, 18, 0);
+
+  it('says «Hoy» for a date-time on the current local day', () => {
+    const earlier = new Date(2026, 11, 5, 8, 15);
+    expect(formatDateOrToday(earlier.toISOString(), now)).toBe(
+      'Hoy, 05/12/2026',
+    );
+  });
+
+  it('shows the plain date for any other day', () => {
+    const yesterday = new Date(2026, 11, 4, 23, 59);
+    expect(formatDateOrToday(yesterday.toISOString(), now)).toBe('04/12/2026');
   });
 });
 
