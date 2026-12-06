@@ -196,6 +196,49 @@ response is serialized with an allowlist schema from
   of another clinic or another patient cannot be revoked through a valid
   patient id.
 
+## Portal access card (#92)
+
+**Status: implemented.** «Acceso al portal» closes the profile summary
+(`features/portal-access`), also under the empty state: inviting does not
+need a consultation. Design: `Acceso-portal-estados` (desktop and mobile).
+
+- **Split.** `PortalAccessCard` holds the queries, mutations and the two
+  pieces of local state (`inviting`, `issued`); `PortalAccessPanel` is
+  presentational, so `/dev/components#portal-access` shows every state with
+  fictional data (`features/catalog/sample-portal-access.ts`).
+- **States.**
+  - Nobody: «Sin acceso», what the portal shows, «Invitar al portal».
+  - Inviting: «¿Quién va a usar el portal?» and «Email de quien va a
+    entrar». `ALREADY_HAS_ACCESS` is an error on the email field.
+    `INVITATION_PENDING` is an alert while the card refetches.
+  - Just issued: the link, «Copiar enlace» and the copy-once warning.
+  - List: active grants (role, email, active since, last access as «Hoy,
+    dd/mm/aaaa» when it was today) and the pending invitation with
+    «Reenviar» and «Cancelar invitación». «Invitar a otra persona» stays
+    disabled while one is pending (one pending invitation per patient).
+  - Revoke and cancel ask through `ConfirmDialog`.
+- **The link is shown once (D1).** The create and resend responses live
+  only in `PortalAccessCard` state: they are never written to the Query
+  cache, and «Listo», leaving the page or a reload drops them. The GET
+  never returns a link. Lost link → «Reenviar», which issues a new one and
+  voids the old one.
+- **Email-dependent copy.** `emailAuthEnabled` (`/api/auth/config`) picks
+  «Enviar invitación»/«Reenviar» and the «Le llegará un email…» hint, or
+  «Crear invitación»/«Nuevo enlace» and a hint to share the link by hand.
+- **Roles.** Controls show for owners and nutritionists only
+  (`canManagePortalAccess`). The role is `me.memberships[0].role`, the same
+  first membership `ClinicAccessGuard` scopes staff routes to. Assistants
+  see the list read-only; the API refuses their writes anyway (403).
+- **Wording.** Rows say «Paciente» or «Representante» only (no
+  madre/padre). The «La propia paciente / El propio paciente» option follows
+  the patient's sex.
+- **Loading.** The profile loader _prefetches_ both GETs (no `ensure`), and
+  the card uses plain `useQuery`: if they fail, the card shows «No pudimos
+  cargar el acceso al portal» with «Reintentar» and the summary stays up.
+- Specs: `portal-access-card.spec.tsx` (every state and transition through
+  a method-aware fake API) and `summary-tab.spec.tsx` (card under the empty
+  state).
+
 ## Anti-leak contract (#94)
 
 The portal is the most sensitive surface of the product. These specs are the

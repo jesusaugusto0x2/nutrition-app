@@ -17,6 +17,17 @@ export function formatDate(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
+/**
+ * Like `formatDate`, but a date-time on the local current day reads
+ * «Hoy, dd/mm/aaaa» (e.g. a last sign-in).
+ */
+export function formatDateOrToday(value: string, now = new Date()): string {
+  const date = formatDate(value);
+  return date === formatDate(now.toISOString())
+    ? t.common.todayDate(date)
+    : date;
+}
+
 /** Short date for chart axes: `dd/mm`. */
 export function formatShortDate(value: string): string {
   const [day, month] = dateParts(value);

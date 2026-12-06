@@ -87,6 +87,9 @@ function stubSummaryApi(
       }),
     [`/api/clinic/patients/${patient.id}/consultations`]: () =>
       json(200, consultations),
+    [`/api/clinic/patients/${patient.id}/portal-access`]: () => json(200, []),
+    [`/api/clinic/patients/${patient.id}/portal-invitations`]: () =>
+      json(200, { invitation: null }),
   });
 }
 
@@ -106,6 +109,18 @@ describe('SummaryTab', () => {
         link.getAttribute('href')?.includes('/nueva-consulta'),
       ),
     ).toBe(true);
+  });
+
+  it('shows the portal access card even without consultations', async () => {
+    stubSummaryApi([]);
+    openApp(`/patients/${patient.id}`);
+
+    expect(
+      await screen.findByRole('region', { name: t.portalAccess.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(t.portalAccess.nobodyYet(patient.firstName)),
+    ).toBeInTheDocument();
   });
 
   it('shows the initial and current weight cards with their BMI', async () => {

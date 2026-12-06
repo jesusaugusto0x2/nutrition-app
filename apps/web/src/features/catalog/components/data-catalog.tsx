@@ -41,6 +41,7 @@ import {
 } from '../sample-records';
 import { catalog } from '../samples';
 import { CatalogRow, CatalogSection } from './catalog-section';
+import { PortalAccessSection } from './portal-access-catalog';
 
 const { components, labels, samples } = catalog;
 
@@ -57,6 +58,7 @@ export function DataCatalog() {
       <ChartSection />
       <RecordsSection />
       <NoteSection />
+      <PortalAccessSection />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { portalAccessCatalog } from '../sample-portal-access';
 import { catalog } from '../samples';
 
 const { families, components } = catalog;
@@ -57,6 +58,7 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['records-table', components.recordsTable],
       ['record-card', components.recordCard],
       ['note', components.note],
+      ['portal-access', portalAccessCatalog.title],
     ],
   },
   {
