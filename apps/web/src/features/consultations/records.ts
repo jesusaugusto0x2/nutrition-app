@@ -1,8 +1,8 @@
-import type { Consultation } from '@nutri/schemas';
 import {
   columnValue,
   latestHeight,
   type MeasureColumn,
+  type MeasuredConsultation,
   measureColumns,
 } from './measurements';
 
@@ -14,7 +14,7 @@ export interface RecordCell {
 }
 
 export interface RecordRow {
-  consultation: Consultation;
+  consultation: MeasuredConsultation;
   cells: RecordCell[];
   isLatest: boolean;
   isFirst: boolean;
@@ -25,7 +25,8 @@ export interface RecordRow {
  * each value with its change against the consultation before it.
  */
 export function buildRecordRows(
-  consultations: readonly Consultation[],
+  consultations: readonly MeasuredConsultation[],
+  columns: readonly MeasureColumn[] = measureColumns,
 ): RecordRow[] {
   const fallbackHeight = latestHeight(consultations);
 
@@ -35,7 +36,7 @@ export function buildRecordRows(
       consultation,
       isLatest: index === 0,
       isFirst: index === consultations.length - 1,
-      cells: measureColumns.map((column) => {
+      cells: columns.map((column) => {
         const value = columnValue(column, consultation, fallbackHeight);
         const before = previous
           ? columnValue(column, previous, fallbackHeight)
@@ -60,11 +61,12 @@ export interface TotalChange {
  * was recorded. Independent of pagination.
  */
 export function totalChanges(
-  consultations: readonly Consultation[],
+  consultations: readonly MeasuredConsultation[],
+  columns: readonly MeasureColumn[] = measureColumns,
 ): TotalChange[] {
   const fallbackHeight = latestHeight(consultations);
 
-  return measureColumns.map((column) => {
+  return columns.map((column) => {
     const values = consultations
       .map((consultation) => columnValue(column, consultation, fallbackHeight))
       .filter((value): value is number => value !== null);

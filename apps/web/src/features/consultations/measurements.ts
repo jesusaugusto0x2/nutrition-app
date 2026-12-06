@@ -6,8 +6,25 @@ import { type Quantity, unitOf } from '@/lib/format';
 /** Measurement fields the user records in every consultation. */
 export type { MeasureKey };
 
+/**
+ * The measurement fields of a consultation: what the records table, the
+ * record cards and the totals read. The portal's consultations (no notes)
+ * have exactly this shape too.
+ */
+export type MeasuredConsultation = Pick<
+  Consultation,
+  | 'id'
+  | 'date'
+  | 'weightKg'
+  | 'heightM'
+  | 'armCm'
+  | 'waistCm'
+  | 'legCm'
+  | 'hipCm'
+>;
+
 export interface MeasureColumn {
-  key: MeasureKey | 'bmi';
+  key: MeasureKey | 'heightM' | 'bmi';
   label: string;
   quantity: Quantity;
 }
@@ -21,6 +38,16 @@ export const measureColumns: readonly MeasureColumn[] = [
   { key: 'legCm', label: t.consultations.leg, quantity: 'length' },
   { key: 'hipCm', label: t.consultations.hip, quantity: 'length' },
 ];
+
+/**
+ * Height as a column of its own: not in the staff table, where it is
+ * recorded once, but in the portal for minors, whose height changes.
+ */
+export const heightColumn: MeasureColumn = {
+  key: 'heightM',
+  label: t.consultations.height,
+  quantity: 'height',
+};
 
 /** Header text with its unit, e.g. «Peso (kg)»; BMI has none. */
 export function columnHeader(column: MeasureColumn): string {
@@ -51,7 +78,7 @@ export function bmiOf(
 /** Value of a column for a consultation; `null` when not recorded. */
 export function columnValue(
   column: MeasureColumn,
-  consultation: Consultation,
+  consultation: MeasuredConsultation,
   fallbackHeightM: number | null,
 ): number | null {
   return column.key === 'bmi'
