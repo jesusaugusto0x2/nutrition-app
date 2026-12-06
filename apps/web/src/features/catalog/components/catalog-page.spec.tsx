@@ -6,8 +6,15 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
+import { portalAccessCatalog } from '../sample-portal-access';
 import { catalog } from '../samples';
 import { CatalogPage } from './catalog-page';
+
+/** Every section title, including those whose samples live apart (#92). */
+const sectionTitles = [
+  ...Object.values(catalog.components),
+  portalAccessCatalog.title,
+];
 
 function renderCatalog() {
   const rootRoute = createRootRoute();
@@ -42,7 +49,7 @@ describe('CatalogPage', () => {
         document.getElementById(section.getAttribute('aria-labelledby') ?? '')
           ?.textContent,
     );
-    for (const title of Object.values(catalog.components)) {
+    for (const title of sectionTitles) {
       expect(regionNames).toContain(title);
     }
   });
@@ -54,7 +61,7 @@ describe('CatalogPage', () => {
     });
 
     const links = within(index).getAllByRole('link');
-    expect(links).toHaveLength(Object.keys(catalog.components).length);
+    expect(links).toHaveLength(sectionTitles.length);
     for (const link of links) {
       const id = link.getAttribute('href')?.slice(1) ?? '';
       expect(document.getElementById(id)).not.toBeNull();
