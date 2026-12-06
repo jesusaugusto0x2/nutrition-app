@@ -17,6 +17,7 @@ export const es = {
     errorDescription: 'No pudimos cargar la información. Intenta de nuevo.',
     notFoundTitle: 'Página no encontrada',
     notFoundDescription: 'La página que buscas no existe.',
+    todayDate: (date: string) => `Hoy, ${date}`,
     goHome: 'Ir al inicio',
     yes: 'Sí',
     no: 'No',
