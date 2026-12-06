@@ -214,6 +214,71 @@ contract; do not weaken them:
 - `patient-access.repository.spec.ts`: revoked grants and deleted patients
   are excluded from every lookup on PGlite.
 
+## Portal screens (#95)
+
+**Status: implemented.** The read-only screens of the active profile, in the
+`_portal` layout. Design: `Portal-Laura-*` (self), `Portal-Andrea-*`
+(guardian of a minor) and `Perfiles-uno-solo-*` (shell with one profile).
+
+| Route              | Shows                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/portal`          | Redirects to `/portal/inicio`, keeping `?patient=` (it is still the home path `homePath` returns)                             |
+| `/portal/inicio`   | Greeting, «Tu progreso en …» / «Estás viendo a … en …», cards (peso actual, cambio total, IMC, última consulta), weight chart |
+| `/portal/progreso` | Every chart (one at a time with chips on phones), the consultations with their changes, total change, pagination              |
+| `/portal/cuenta`   | Name and email (read-only), «Cómo entras», «Tus perfiles» with «Viendo ahora», «Tu nutricionista» per profile, sign-out       |
+
+- **The active profile is `?patient=<patientId>`** on every portal route.
+  `_portal` validates it as an id (`validatePortalSearch`), and
+  `resolveActiveProfile` picks it only when it is one of the profiles of
+  `GET /api/portal/me`; otherwise (absent, malformed, someone else's) the
+  screens show the first profile, the oldest grant. An id that is not the
+  caller's is therefore never requested. The sidebar and bottom-bar links
+  keep the param (`keepSearch`), so moving between screens keeps the profile.
+- **Seam for #96.** `usePortalProfiles()` (`features/portal`) returns
+  `{ profiles, active }`: the switcher only has to write `?patient=`, the
+  clinic block (desktop) and the profile chip (phones) are where it opens,
+  and `active === null` renders a placeholder that «Sin acceso» replaces.
+  There is no switcher, chooser or «Mi portal» entry yet.
+- **Loaders only fill the query cache**: `_portal` caches the profiles,
+  inicio and progreso call `prefetchActiveProgress` (profiles, then the
+  progress of the resolved profile); none returns data. Screens read with
+  `useSuspenseQuery`; the account data comes from `/api/auth/me`, already
+  cached by the guard. Sign-out clears the whole cache.
+- **Derived numbers** come from `features/portal/progress.ts` with
+  `@nutri/utils`: `summarizeHome` (current weight, total change since the
+  first consultation, BMI of the latest weight with the latest known height,
+  days since the latest consultation). With one consultation the total
+  change says a second one is needed. Everything shown goes through
+  `lib/format.ts`.
+- **Minors** (`isMinor` on the profile's birth date) get the pediatric note
+  (`bmi.minor` + `bmi.percentileNote`) on inicio and progreso, and a height
+  column and chart on progreso: a child's height changes, an adult's is
+  recorded once and shown in the subtitle («talla 1,62 m»).
+- **Progreso reuses the staff «Control de medidas» components.**
+  `RecordsTable`, `RecordCards` and `TotalChangeCard` accept the portal's
+  consultations (they take only the measurement fields) and a `columns` list;
+  without `onEdit` or `editAction` they render no «Editar» and no action
+  column. No portal screen has an input, a form or an edit link.
+- **Shell.** Desktop: the staff `Sidebar` with the portal items
+  (Inicio · Progreso · Mi cuenta), the clinic block under the brand (clinic
+  and inviter) and the account with «Cerrar sesión» at the foot; no
+  Próximamente list. Phones: brand and profile chip on top, the bottom bar
+  below; sign-out is on «Mi cuenta», as in the design.
+- **Wording.** The portal says «tú». A guardian is greeted by the account's
+  first name and reads about the child in the third person («Progreso de
+  Sofía», «Subió 1,4 kg»). A null inviter (their account is gone) shows
+  «Tu consultorio».
+- **Tests**: `profiles.spec.ts` (search validation, profile fallback),
+  `progress.spec.ts` (total change, BMI, days, height series and columns),
+  `components/portal-screens.spec.tsx` (the three screens through the app
+  router: figures, guardian wording, pediatric note, empty states, no edit
+  controls, profile kept across screens, someone else's id never fetched,
+  sign-out to the login page). The catalog shows the pieces under «Portal
+  del paciente (#95)».
+- **Differences from the boards.** The records keep the staff table's
+  column order and row tags («Última consulta», «Primera consulta»; no
+  «Consulta N de M»), so both apps read the same.
+
 ## FAQ
 
 - **Why can't the clinic copy the link again later?** Only the hash is stored
