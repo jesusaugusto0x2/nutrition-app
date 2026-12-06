@@ -182,10 +182,11 @@ export function RecordsTable({
   );
 }
 
-function rowTag(row: RecordRow): string | null {
+/** The tag under a row's date, shared with `RecordCards`. */
+export function rowTag(row: RecordRow): string {
   if (row.isLatest) return t.consultations.latest;
   if (row.isFirst) return t.consultations.first;
-  return null;
+  return t.consultations.numberOf(row.number, row.total);
 }
 
 /** «Editar» of the inline correction, shared with `RecordCards`. */
@@ -220,17 +221,14 @@ function ReadingRow({
   action: ReactNode | undefined;
 }) {
   const date = formatDate(row.consultation.date);
-  const tag = rowTag(row);
 
   return (
     <tr className={cn(edges, 'h-[76px] border-b border-divider')}>
       <th scope="row" className="text-left">
         <span className="block font-bold">{date}</span>
-        {tag && (
-          <span className="block text-sm font-normal text-muted-foreground">
-            {tag}
-          </span>
-        )}
+        <span className="block text-sm font-normal text-muted-foreground">
+          {rowTag(row)}
+        </span>
       </th>
       {row.cells.map(({ column, value, change }) => (
         <td key={column.key} className="text-center leading-tight">

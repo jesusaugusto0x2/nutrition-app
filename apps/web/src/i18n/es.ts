@@ -219,6 +219,8 @@ export const es = {
     initial: 'inicial',
     latest: 'Última consulta',
     first: 'Primera consulta',
+    numberOf: (number: number, total: number) =>
+      `Consulta ${number} de ${total}`,
     totalChange: 'Cambio total',
     totalRange: (from: string, to: string) => `del ${from} al ${to}`,
     edit: 'Editar',

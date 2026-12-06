@@ -47,6 +47,16 @@ describe('buildRecordRows', () => {
     ]);
   });
 
+  it('numbers consultations from the oldest, out of the total', () => {
+    const rows = buildRecordRows(consultations);
+
+    expect(rows.map((row) => [row.number, row.total])).toEqual([
+      [3, 3],
+      [2, 3],
+      [1, 3],
+    ]);
+  });
+
   it('compares each value with the consultation before it', () => {
     const rows = buildRecordRows(consultations);
 

@@ -25,6 +25,7 @@ import {
   EditButton,
   isEditable,
   type RecordsEditingProps,
+  rowTag,
 } from './records-table';
 
 interface RecordCardsProps extends RecordsEditingProps {
@@ -91,17 +92,12 @@ export function RecordCards({
 }
 
 function CardHeading({ row }: { row: RecordRow }) {
-  const tag = row.isLatest
-    ? t.consultations.latest
-    : row.isFirst
-      ? t.consultations.first
-      : null;
   return (
     <div className="flex flex-col">
       <h3 className="m-0 text-lg font-bold">
         {formatDate(row.consultation.date)}
       </h3>
-      {tag && <span className="text-sm text-muted-foreground">{tag}</span>}
+      <span className="text-sm text-muted-foreground">{rowTag(row)}</span>
     </div>
   );
 }

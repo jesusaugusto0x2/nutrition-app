@@ -18,6 +18,9 @@ export interface RecordRow {
   cells: RecordCell[];
   isLatest: boolean;
   isFirst: boolean;
+  /** 1 for the oldest consultation; `total` for the latest. */
+  number: number;
+  total: number;
 }
 
 /**
@@ -36,6 +39,8 @@ export function buildRecordRows(
       consultation,
       isLatest: index === 0,
       isFirst: index === consultations.length - 1,
+      number: consultations.length - index,
+      total: consultations.length,
       cells: columns.map((column) => {
         const value = columnValue(column, consultation, fallbackHeight);
         const before = previous
