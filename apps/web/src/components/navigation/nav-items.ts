@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import { t } from '@/i18n';
 
-export type NavKey = 'home' | 'patients' | 'comingSoon';
+/** Staff destinations, then the portal's (#95). */
+export type NavKey =
+  'home' | 'patients' | 'comingSoon' | 'progress' | 'account';
 
 export interface NavItem {
   key: NavKey;

@@ -11,11 +11,14 @@ import type { NavItem, NavKey } from './nav-items';
 export function NavLink({
   item,
   activeKey,
+  keepSearch = false,
   className,
   children,
 }: {
   item: NavItem;
   activeKey?: NavKey;
+  /** Carry the current search params, e.g. the portal's `patient`. */
+  keepSearch?: boolean;
   className: string;
   children: ReactNode;
 }) {
@@ -35,6 +38,7 @@ export function NavLink({
   return (
     <Link
       to={item.to}
+      search={keepSearch ? true : undefined}
       // Inicio is the root: without `exact` every page would match it.
       activeOptions={{ exact: item.key === 'home' }}
       // The router always adds aria-current to the matching route; this
