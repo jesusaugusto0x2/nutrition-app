@@ -62,6 +62,18 @@ export async function requireNoAccount(
   }
 }
 
+/** Only for accounts whose portal access ended («Sin acceso»). */
+export async function requireEndedPortalAccess(
+  queryClient: QueryClient,
+  currentPath: string,
+): Promise<void> {
+  const me = await requireMe(queryClient, currentPath);
+  const home = homePath(me);
+  if (home !== '/sin-acceso') {
+    throw redirect({ to: home });
+  }
+}
+
 export async function redirectIfSignedIn(
   queryClient: QueryClient,
 ): Promise<void> {
