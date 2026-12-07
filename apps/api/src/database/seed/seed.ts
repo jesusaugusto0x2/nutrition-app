@@ -186,7 +186,7 @@ async function seed(db: Database): Promise<void> {
 
   await db.transaction(async (tx) => {
     await tx.execute(
-      sql`TRUNCATE sessions, auth_accounts, auth_tokens, nutrition_histories, patient_notes, consultations, patient_access, patients, memberships, clinics, users`,
+      sql`TRUNCATE sessions, auth_accounts, auth_tokens, nutrition_histories, patient_notes, consultations, portal_invitations, patient_access, patients, memberships, clinics, users`,
     );
 
     await tx.insert(clinics).values({
