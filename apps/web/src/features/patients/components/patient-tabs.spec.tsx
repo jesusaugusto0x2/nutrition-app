@@ -156,6 +156,10 @@ describe('PatientProfileTabs', () => {
       '/api/auth/me': () => json(200, staff),
       [`/api/clinic/patients/${patient.id}`]: () =>
         json(404, { message: 'Not found' }),
+      // The tab's loader runs alongside the layout's: the API answers 404
+      // there too, and an unstubbed request would be retried for ~3 s.
+      [`/api/clinic/patients/${patient.id}/notes`]: () =>
+        json(404, { message: 'Not found' }),
     });
     openApp(`/patients/${patient.id}/notas`);
 

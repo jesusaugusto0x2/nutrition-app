@@ -96,6 +96,10 @@ function stubConsultationsApi({
         return json(200, currentList);
       if (path === `/api/clinic/patients/${patient.id}/history`)
         return json(200, { history: null });
+      if (path === `/api/clinic/patients/${patient.id}/portal-access`)
+        return json(200, []);
+      if (path === `/api/clinic/patients/${patient.id}/portal-invitations`)
+        return json(200, { invitation: null });
       if (path === consultationsPath && method === 'POST') {
         if (post) return post();
         const created = {
