@@ -18,6 +18,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
+import { forgetRememberedProfile } from '@/features/portal/profile-selection';
 import { ApiClientError, apiClient } from '@/lib/api-client';
 import type { LoginSearch } from './redirect';
 
@@ -70,13 +71,14 @@ export function meQueryOptions() {
 }
 
 /**
- * Drops everything cached, patient data and pending mutations included.
- * `me` stays as "signed out", so the guards do not need another request to
- * learn what is already known.
+ * Drops everything cached, patient data and pending mutations included, and
+ * the portal's last-used profile. `me` stays as "signed out", so the guards
+ * do not need another request to learn what is already known.
  */
 export function clearSessionData(queryClient: QueryClient): void {
   queryClient.clear();
   queryClient.setQueryData(authKeys.me, null);
+  forgetRememberedProfile();
 }
 
 /**

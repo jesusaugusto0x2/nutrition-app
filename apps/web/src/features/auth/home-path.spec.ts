@@ -22,13 +22,14 @@ const access = {
 function me(
   memberships: AuthMe['memberships'],
   patientAccess: AuthMe['patientAccess'],
+  portalAccessEnded = false,
 ): AuthMe {
   return {
     user,
     signInMethods: ['password'],
     memberships,
     patientAccess,
-    portalAccessEnded: false,
+    portalAccessEnded,
   };
 }
 
@@ -47,5 +48,13 @@ describe('homePath', () => {
 
   it('sends a user with neither to onboarding', () => {
     expect(homePath(me([], []))).toBe('/onboarding');
+  });
+
+  it('sends someone whose portal access ended to «Sin acceso», not onboarding', () => {
+    expect(homePath(me([], [], true))).toBe('/sin-acceso');
+  });
+
+  it('keeps staff whose portal access ended on the home screen', () => {
+    expect(homePath(me([membership], [], true))).toBe('/inicio');
   });
 });

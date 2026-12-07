@@ -626,8 +626,41 @@ export const es = {
       progress: 'Progreso',
       account: 'Mi cuenta',
     },
-    /** Shown while /api/portal/me lists no profile (#96 adds «Sin acceso»). */
-    noProfiles: 'No tienes perfiles activos en el portal.',
+    /** Profiles (#96): one per grant, across clinics. */
+    profiles: {
+      chooserTitle: '¿A quién quieres ver?',
+      chooserIntro: (count: number) =>
+        `Tu cuenta tiene ${count} perfiles. Cada uno es una ficha en un consultorio y sus datos no se mezclan. Puedes cambiar cuando quieras.`,
+      missing:
+        '¿Falta alguien? Pídele a su nutricionista que te envíe una invitación.',
+      signedInAs: (email: string) => `Entraste como ${email}`,
+      change: 'Cambiar',
+      /** Accessible name of the «Cambiar» button. */
+      changeLabel: (name: string) => `Cambiar de perfil (ahora: ${name})`,
+      switcherTitle: 'Cambiar de perfil',
+      close: 'Cerrar',
+      /** Next to the profile on screen, for assistive technology. */
+      current: 'Perfil activo',
+      self: 'Tú',
+      guardian: 'Representante',
+      /** «Nutrición Rojas · Lcda. Carmen Rojas». */
+      clinicAndInviter: (clinic: string, inviter: string) =>
+        `${clinic} · ${inviter}`,
+    },
+    /** An account whose every grant ended (#96). */
+    noAccess: {
+      title: 'Por ahora no tienes perfiles en el portal',
+      accountBefore: 'Tu cuenta ',
+      accountAfter: ' sigue activa, pero ya no tiene acceso a ninguna ficha.',
+      whatNow: '¿Qué puedo hacer?',
+      whatNowBody:
+        'Habla con tu nutricionista. Solo tu consultorio puede volver a darte acceso, con una invitación nueva a este mismo email.',
+    },
+    /** Staff account menu entry, for staff who are also patients (#96). */
+    myPortal: {
+      label: 'Mi portal',
+      hint: 'Tu progreso como paciente',
+    },
     readOnly: 'solo para ver',
     footer: {
       self: 'Estos datos los registra tu nutricionista en cada consulta. Si algo no cuadra, coméntaselo en tu próxima cita.',

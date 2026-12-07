@@ -106,9 +106,13 @@ function expectNoEditControls() {
   expect(screen.queryByRole('spinbutton')).toBeNull();
 }
 
+/** A portal path showing Laura's profile. */
+const asLaura = (path: string) => `${path}?patient=${laura.patientId}`;
+
 describe('portal screens', () => {
   beforeEach(() => {
     vi.stubGlobal('scrollTo', vi.fn());
+    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -116,12 +120,15 @@ describe('portal screens', () => {
   });
 
   describe('Inicio', () => {
-    it('opens the first profile from /portal', async () => {
-      stubPortal();
+    it('opens the only profile from /portal, naming it in the URL', async () => {
+      stubPortal({ profiles: [laura] });
       const { router } = openApp('/portal');
 
       await heading(t.portal.home.greeting('Laura'));
       expect(router.state.location.pathname).toBe('/portal/inicio');
+      expect(router.state.location.search).toEqual({
+        patient: laura.patientId,
+      });
       expect(
         screen.getByText(t.portal.home.selfIntro('Nutrición Rojas')),
       ).toBeInTheDocument();
@@ -129,7 +136,7 @@ describe('portal screens', () => {
 
     it('shows the cards with the derived numbers', async () => {
       stubPortal();
-      openApp('/portal/inicio');
+      openApp(asLaura('/portal/inicio'));
       await heading(t.portal.home.greeting('Laura'));
 
       // Latest weight; the total change from the first consultation; the
@@ -188,12 +195,13 @@ describe('portal screens', () => {
       expect(screen.getByText(`${t.bmi.minor}.`)).toBeInTheDocument();
     });
 
-    it("falls back to the first profile for an id that is not the caller's", async () => {
+    it("asks to choose for an id that is not the caller's, never fetching it", async () => {
       const fetchMock = stubPortal();
       const stranger = '00000000-0000-4000-8000-000000000099';
-      openApp(`/portal/inicio?patient=${stranger}`);
+      const { router } = openApp(`/portal/inicio?patient=${stranger}`);
 
-      await heading(t.portal.home.greeting('Laura'));
+      await heading(t.portal.profiles.chooserTitle);
+      expect(router.state.location.pathname).toBe('/portal/elegir');
       expect(fetchMock).not.toHaveBeenCalledWith(
         `/api/portal/patients/${stranger}/progress`,
         expect.anything(),
@@ -202,7 +210,7 @@ describe('portal screens', () => {
 
     it('says so when the profile has no consultations yet', async () => {
       stubPortal({ lauraProgress: [] });
-      openApp('/portal/inicio');
+      openApp(asLaura('/portal/inicio'));
       await heading(t.portal.home.greeting('Laura'));
 
       expect(screen.getByText(t.portal.home.emptySelf)).toBeInTheDocument();
@@ -231,7 +239,7 @@ describe('portal screens', () => {
   describe('Progreso', () => {
     it('lists every consultation with its changes and no edit control', async () => {
       stubPortal();
-      openApp('/portal/progreso');
+      openApp(asLaura('/portal/progreso'));
       await heading(t.portal.progress.titleSelf);
 
       expect(
@@ -270,7 +278,7 @@ describe('portal screens', () => {
 
     it('says so when the profile has no consultations yet', async () => {
       stubPortal({ lauraProgress: [] });
-      openApp('/portal/progreso');
+      openApp(asLaura('/portal/progreso'));
       await heading(t.portal.progress.titleSelf);
 
       expect(screen.getByText(t.portal.home.emptySelf)).toBeInTheDocument();

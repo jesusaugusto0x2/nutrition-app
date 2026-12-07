@@ -18,6 +18,7 @@ import {
   SEED_CLINIC_ID,
   SEED_OWNER_USER_ID,
   SEED_PORTAL_USER_ID,
+  SEED_SECOND_CLINIC_ID,
 } from './seed-ids';
 
 // Fictional development data only. Dates are relative to the day the seed
@@ -287,9 +288,45 @@ async function seed(db: Database): Promise<void> {
           userId: SEED_PORTAL_USER_ID,
           patientId: patient.id,
           relationship: 'guardian',
+          invitedByUserId: SEED_OWNER_USER_ID,
         });
       }
     }
+
+    // A second clinic where the portal user is a patient herself, so the
+    // portal shows several profiles and «Cambiar» locally (#96). No staff:
+    // nobody signs in to it, and the grant has no inviter.
+    await tx.insert(clinics).values({
+      id: SEED_SECOND_CLINIC_ID,
+      name: 'Centro Equilibrio',
+    });
+    const [self] = await tx
+      .insert(patients)
+      .values({
+        clinicId: SEED_SECOND_CLINIC_ID,
+        firstName: 'Carmen',
+        lastName: 'Rodríguez',
+        birthDate: '1984-09-12',
+        sex: 'female',
+        phone: null,
+        address: null,
+      })
+      .returning({ id: patients.id });
+    await tx.insert(consultations).values(
+      [68.4, 67.1, 66.2].map((weightKg, visit) => ({
+        patientId: self.id,
+        clinicId: SEED_SECOND_CLINIC_ID,
+        date: daysAgo((2 - visit) * DAYS_BETWEEN_VISITS + 5),
+        weightKg,
+        heightM: 1.64,
+        waistCm: 84 - visit,
+      })),
+    );
+    await tx.insert(patientAccess).values({
+      userId: SEED_PORTAL_USER_ID,
+      patientId: self.id,
+      relationship: 'self',
+    });
   });
 }
 
@@ -311,7 +348,7 @@ async function main(): Promise<void> {
   try {
     await seed(db);
     console.log(
-      `Seed complete: 1 clinic, 1 owner, 1 portal user, ${PATIENTS.length} patients.`,
+      `Seed complete: 2 clinics, 1 owner, 1 portal user (2 profiles), ${PATIENTS.length + 1} patients.`,
     );
   } finally {
     await close();
