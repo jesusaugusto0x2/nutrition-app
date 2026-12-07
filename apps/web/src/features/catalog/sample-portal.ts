@@ -13,6 +13,14 @@ export const samplePortalSelf: PortalProfile = {
   invitedByName: 'Carmen Rojas',
 };
 
+/** The same person, seen by a second clinic: another record (#96). */
+export const samplePortalOtherClinic: PortalProfile = {
+  ...samplePortalSelf,
+  patientId: '00000000-0000-4000-8000-0000000000b3',
+  clinicName: 'Centro Equilibrio',
+  invitedByName: 'Daniel Suárez',
+};
+
 /** A guardian's profile whose inviter's account no longer exists. */
 export const samplePortalGuardian: PortalProfile = {
   patientId: '00000000-0000-4000-8000-0000000000b2',

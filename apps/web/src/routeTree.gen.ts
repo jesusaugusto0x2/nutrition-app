@@ -15,6 +15,7 @@ import { Route as ClinicRouteImport } from './routes/_clinic'
 import { Route as LinkRouteImport } from './routes/_link'
 import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
@@ -28,6 +29,7 @@ import { Route as ClinicPatientsPatientIdRouteImport } from './routes/_clinic/pa
 import { Route as ClinicPatientsNewRouteImport } from './routes/_clinic/patients/new'
 import { Route as PortalPortalIndexRouteImport } from './routes/_portal/portal/index'
 import { Route as PortalPortalCuentaRouteImport } from './routes/_portal/portal/cuenta'
+import { Route as PortalPortalElegirRouteImport } from './routes/_portal/portal/elegir'
 import { Route as PortalPortalInicioRouteImport } from './routes/_portal/portal/inicio'
 import { Route as PortalPortalProgresoRouteImport } from './routes/_portal/portal/progreso'
 import { Route as ClinicPatientsPatientIdIndexRouteImport } from './routes/_clinic/patients/$patientId/index'
@@ -62,6 +64,11 @@ const PortalRoute = PortalRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SinAccesoRoute = SinAccesoRouteImport.update({
+  id: '/sin-acceso',
+  path: '/sin-acceso',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
@@ -129,6 +136,11 @@ const PortalPortalCuentaRoute = PortalPortalCuentaRouteImport.update({
   path: '/portal/cuenta',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalPortalElegirRoute = PortalPortalElegirRouteImport.update({
+  id: '/portal/elegir',
+  path: '/portal/elegir',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalPortalInicioRoute = PortalPortalInicioRouteImport.update({
   id: '/portal/inicio',
   path: '/portal/inicio',
@@ -185,6 +197,7 @@ const ClinicPatientsPatientIdConsultasConsultationIdEditarRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
@@ -196,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
   '/patients/new': typeof ClinicPatientsNewRoute
   '/portal/cuenta': typeof PortalPortalCuentaRoute
+  '/portal/elegir': typeof PortalPortalElegirRoute
   '/portal/inicio': typeof PortalPortalInicioRoute
   '/portal/progreso': typeof PortalPortalProgresoRoute
   '/patients/': typeof ClinicPatientsIndexRoute
@@ -211,6 +225,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
@@ -221,6 +236,7 @@ export interface FileRoutesByTo {
   '/dev/components': typeof DevComponentsRoute
   '/patients/new': typeof ClinicPatientsNewRoute
   '/portal/cuenta': typeof PortalPortalCuentaRoute
+  '/portal/elegir': typeof PortalPortalElegirRoute
   '/portal/inicio': typeof PortalPortalInicioRoute
   '/portal/progreso': typeof PortalPortalProgresoRoute
   '/patients': typeof ClinicPatientsIndexRoute
@@ -241,6 +257,7 @@ export interface FileRoutesById {
   '/_link': typeof LinkRouteWithChildren
   '/_portal': typeof PortalRouteWithChildren
   '/onboarding': typeof OnboardingRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
@@ -252,6 +269,7 @@ export interface FileRoutesById {
   '/_clinic/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
   '/_clinic/patients/new': typeof ClinicPatientsNewRoute
   '/_portal/portal/cuenta': typeof PortalPortalCuentaRoute
+  '/_portal/portal/elegir': typeof PortalPortalElegirRoute
   '/_portal/portal/inicio': typeof PortalPortalInicioRoute
   '/_portal/portal/progreso': typeof PortalPortalProgresoRoute
   '/_clinic/patients/': typeof ClinicPatientsIndexRoute
@@ -269,6 +287,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/onboarding'
+    | '/sin-acceso'
     | '/forgot-password'
     | '/login'
     | '/sign-up'
@@ -280,6 +299,7 @@ export interface FileRouteTypes {
     | '/patients/$patientId'
     | '/patients/new'
     | '/portal/cuenta'
+    | '/portal/elegir'
     | '/portal/inicio'
     | '/portal/progreso'
     | '/patients/'
@@ -295,6 +315,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/onboarding'
+    | '/sin-acceso'
     | '/forgot-password'
     | '/login'
     | '/sign-up'
@@ -305,6 +326,7 @@ export interface FileRouteTypes {
     | '/dev/components'
     | '/patients/new'
     | '/portal/cuenta'
+    | '/portal/elegir'
     | '/portal/inicio'
     | '/portal/progreso'
     | '/patients'
@@ -324,6 +346,7 @@ export interface FileRouteTypes {
     | '/_link'
     | '/_portal'
     | '/onboarding'
+    | '/sin-acceso'
     | '/_auth/forgot-password'
     | '/_auth/login'
     | '/_auth/sign-up'
@@ -335,6 +358,7 @@ export interface FileRouteTypes {
     | '/_clinic/patients/$patientId'
     | '/_clinic/patients/new'
     | '/_portal/portal/cuenta'
+    | '/_portal/portal/elegir'
     | '/_portal/portal/inicio'
     | '/_portal/portal/progreso'
     | '/_clinic/patients/'
@@ -355,6 +379,7 @@ export interface RootRouteChildren {
   LinkRoute: typeof LinkRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
   OnboardingRoute: typeof OnboardingRoute
+  SinAccesoRoute: typeof SinAccesoRoute
   DevComponentsRoute: typeof DevComponentsRoute
 }
 
@@ -400,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sin-acceso': {
+      id: '/sin-acceso'
+      path: '/sin-acceso'
+      fullPath: '/sin-acceso'
+      preLoaderRoute: typeof SinAccesoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/forgot-password': {
@@ -491,6 +523,13 @@ declare module '@tanstack/react-router' {
       path: '/portal/cuenta'
       fullPath: '/portal/cuenta'
       preLoaderRoute: typeof PortalPortalCuentaRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/portal/elegir': {
+      id: '/_portal/portal/elegir'
+      path: '/portal/elegir'
+      fullPath: '/portal/elegir'
+      preLoaderRoute: typeof PortalPortalElegirRouteImport
       parentRoute: typeof PortalRoute
     }
     '/_portal/portal/inicio': {
@@ -635,6 +674,7 @@ const LinkRouteWithChildren = LinkRoute._addFileChildren(LinkRouteChildren)
 
 interface PortalRouteChildren {
   PortalPortalCuentaRoute: typeof PortalPortalCuentaRoute
+  PortalPortalElegirRoute: typeof PortalPortalElegirRoute
   PortalPortalInicioRoute: typeof PortalPortalInicioRoute
   PortalPortalProgresoRoute: typeof PortalPortalProgresoRoute
   PortalPortalIndexRoute: typeof PortalPortalIndexRoute
@@ -642,6 +682,7 @@ interface PortalRouteChildren {
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalPortalCuentaRoute: PortalPortalCuentaRoute,
+  PortalPortalElegirRoute: PortalPortalElegirRoute,
   PortalPortalInicioRoute: PortalPortalInicioRoute,
   PortalPortalProgresoRoute: PortalPortalProgresoRoute,
   PortalPortalIndexRoute: PortalPortalIndexRoute,
@@ -657,6 +698,7 @@ const rootRouteChildren: RootRouteChildren = {
   LinkRoute: LinkRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
   OnboardingRoute: OnboardingRoute,
+  SinAccesoRoute: SinAccesoRoute,
   DevComponentsRoute: DevComponentsRoute,
 }
 export const routeTree = rootRouteImport

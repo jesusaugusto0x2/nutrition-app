@@ -53,8 +53,9 @@ them and names the missing variable, never its value.
 - **The account kind is derived from data; there is no "account type"
   column.** A user with a `memberships` row is staff and lands on
   `/patients`; a user with a `patient_access` row is a portal user and lands
-  on `/portal`; a user with neither (a new Google sign-in) goes to onboarding
-  to create their clinic.
+  on `/portal`; a user whose portal access ended sees «Sin acceso»; a user
+  with neither (a new Google sign-in) goes to onboarding to create their
+  clinic.
 - **Open sign-up is for nutritionists only.** Sign-up creates the user,
   their clinic and an `owner` membership. Patients and guardians never
   self-register: they join by invitation from the patient's profile (Portal
@@ -512,8 +513,12 @@ them. Each one only reads what the one before it set:
   | `/`           | `/login`                 | always the user's home   |
 
   The home comes from `homePath`: `/patients` with a membership, otherwise
-  `/portal` with portal access, otherwise `/onboarding`. Someone who is both
-  staff and a patient lands on `/patients` and can still open `/portal`.
+  `/portal` with portal access, otherwise `/sin-acceso` when their portal
+  access ended (`portalAccessEnded`, every grant revoked or its patient
+  deleted), otherwise `/onboarding`. Someone who is both staff and a patient
+  lands on `/patients` and reaches the portal from «Mi portal» in the account
+  menu. `/sin-acceso` has its own guard (`requireEndedPortalAccess`): anyone
+  else goes home ([portal.md](portal.md), #96).
 
 - **Guards use `fetchQuery`, not `ensureQueryData`,** so a stale `me` is
   refetched and awaited before it authorizes a navigation (fresh for the
@@ -926,7 +931,8 @@ exception to the soft-delete rule, which a daily job does
 
 `pnpm db:seed` creates two verified users, both with the password
 `nutri-dev-password`: `owner@example.com` (staff, owner of the seed clinic)
-and `portal@example.com` (portal, guardian of a seed patient). Sign in at
+and `portal@example.com` (portal: guardian of a seed patient, and a patient
+herself in a second clinic, so it has two profiles). Sign in at
 http://localhost:4200/login. To try sign-up instead, use any address: every
 email lands in Mailpit (next runbook). The seed refuses to run in production.
 

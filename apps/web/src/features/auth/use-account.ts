@@ -6,9 +6,12 @@ import type { AccountPanelProps } from './components/account-panel';
  * The signed-in user and the sign-out action, for the account panel and
  * menu. `me` is already cached by the layout guard. It answers `null` while
  * signing out: `endSession` marks the user signed out before the layout
- * unmounts, and the panel then renders nothing.
+ * unmounts, and the panel then renders nothing. `hasPortalProfiles` says
+ * whether the account can open the portal (for «Mi portal» in the staff
+ * app).
  */
-export function useAccount(): AccountPanelProps | null {
+export function useAccount():
+  (AccountPanelProps & { hasPortalProfiles: boolean }) | null {
   const { data: me } = useQuery(meQueryOptions());
   const signOut = useSignOut();
 
@@ -21,5 +24,6 @@ export function useAccount(): AccountPanelProps | null {
     onSignOut: () => signOut.mutate(),
     signingOut: signOut.isPending,
     failed: signOut.isError,
+    hasPortalProfiles: me.patientAccess.length > 0,
   };
 }
