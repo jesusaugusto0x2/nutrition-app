@@ -83,6 +83,15 @@ const noAccount: AuthMe = {
   signInMethods: ['password'],
   portalAccessEnded: false,
 };
+const portalEnded: AuthMe = {
+  user,
+  memberships: [],
+  patientAccess: [],
+  signInMethods: ['password'],
+  portalAccessEnded: true,
+};
+/** The portal names the profile on screen in the URL. */
+const portalHome = `/portal/inicio?patient=${patientAccess.patientId}`;
 const staffAndPortal: AuthMe = {
   user,
   memberships: [membership],
@@ -174,19 +183,27 @@ describe('auth routing', () => {
     ['staff', staff, '/patients', '/patients'],
     ['staff', staff, '/portal', '/inicio'],
     ['staff', staff, '/onboarding', '/inicio'],
-    // The portal's home path, /portal, opens «Inicio».
-    ['portal', portalUser, '/', '/portal/inicio'],
-    ['portal', portalUser, '/login', '/portal/inicio'],
-    ['portal', portalUser, '/patients', '/portal/inicio'],
-    ['portal', portalUser, '/portal', '/portal/inicio'],
-    ['portal', portalUser, '/onboarding', '/portal/inicio'],
+    // The portal's home path, /portal, opens «Inicio» of the only profile.
+    ['portal', portalUser, '/', portalHome],
+    ['portal', portalUser, '/login', portalHome],
+    ['portal', portalUser, '/patients', portalHome],
+    ['portal', portalUser, '/portal', portalHome],
+    ['portal', portalUser, '/onboarding', portalHome],
+    ['portal', portalUser, '/sin-acceso', portalHome],
+    // Every grant ended: «Sin acceso», never the clinic onboarding.
+    ['portal access ended', portalEnded, '/', '/sin-acceso'],
+    ['portal access ended', portalEnded, '/portal', '/sin-acceso'],
+    ['portal access ended', portalEnded, '/onboarding', '/sin-acceso'],
+    ['portal access ended', portalEnded, '/sin-acceso', '/sin-acceso'],
     ['neither', noAccount, '/', '/onboarding'],
     ['neither', noAccount, '/login', '/onboarding'],
     ['neither', noAccount, '/patients', '/onboarding'],
     ['neither', noAccount, '/portal', '/onboarding'],
     ['neither', noAccount, '/onboarding', '/onboarding'],
+    ['neither', noAccount, '/sin-acceso', '/onboarding'],
     ['staff with portal access', staffAndPortal, '/', '/inicio'],
-    ['staff with portal access', staffAndPortal, '/portal', '/portal/inicio'],
+    ['staff with portal access', staffAndPortal, '/portal', portalHome],
+    ['staff', staff, '/sin-acceso', '/inicio'],
   ])('routes a user who is %s: %#', async (_kind, me, path, target) => {
     stubApi(me);
 

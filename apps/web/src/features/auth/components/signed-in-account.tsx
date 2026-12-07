@@ -1,43 +1,47 @@
 import { bottomNavItemClass } from '@/components/navigation/bottom-nav';
 import { useAccount } from '../use-account';
-import { AccountMenu, headerAccountTriggerClass } from './account-menu';
+import { AccountMenu } from './account-menu';
 import { AccountPanel } from './account-panel';
 
 /*
  * The account panel and menu wired to the session, one per place they sit
- * in. Each renders nothing once the user is signed out.
+ * in. Each renders nothing once the user is signed out. `portalLink` (the
+ * staff app) adds «Mi portal» for accounts that also have portal profiles.
  */
 
 /** Foot of the desktop sidebar. */
-export function SidebarAccount() {
+export function SidebarAccount({
+  portalLink = false,
+}: {
+  portalLink?: boolean;
+}) {
   const account = useAccount();
-  return account && <AccountPanel {...account} />;
-}
-
-/** Last cell of the phone bottom bar. */
-export function BottomNavAccount() {
-  const account = useAccount();
+  if (!account) {
+    return null;
+  }
+  const { hasPortalProfiles, ...panel } = account;
   return (
-    account && (
-      <AccountMenu
-        {...account}
-        side="top"
-        triggerClassName={bottomNavItemClass}
-      />
-    )
+    <AccountPanel {...panel} portalLink={portalLink && hasPortalProfiles} />
   );
 }
 
-/** Right end of the portal header, on every screen size. */
-export function HeaderAccount() {
+/** Last cell of the phone bottom bar. */
+export function BottomNavAccount({
+  portalLink = false,
+}: {
+  portalLink?: boolean;
+}) {
   const account = useAccount();
+  if (!account) {
+    return null;
+  }
+  const { hasPortalProfiles, ...panel } = account;
   return (
-    account && (
-      <AccountMenu
-        {...account}
-        side="bottom"
-        triggerClassName={headerAccountTriggerClass}
-      />
-    )
+    <AccountMenu
+      {...panel}
+      portalLink={portalLink && hasPortalProfiles}
+      side="top"
+      triggerClassName={bottomNavItemClass}
+    />
   );
 }

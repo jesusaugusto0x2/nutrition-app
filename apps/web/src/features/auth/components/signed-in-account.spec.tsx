@@ -199,6 +199,55 @@ describe('signed-in account', () => {
     expect(queryClient.getQueryData(authKeys.me)).toEqual(staff);
   });
 
+  describe('«Mi portal»', () => {
+    const staffAndPatient: AuthMe = {
+      ...staff,
+      patientAccess: portalUser.patientAccess,
+    };
+    const myPortal = { name: new RegExp(t.portal.myPortal.label) };
+
+    it('takes staff who are also patients to their portal, from the sidebar', async () => {
+      const { router } = renderApp('/patients', { me: staffAndPatient });
+      const { sidebar } = await navigations();
+
+      await click(within(sidebar).findByRole('link', myPortal));
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/portal/inicio');
+      });
+    });
+
+    it('is in the «Cuenta» menu of the bottom bar too', async () => {
+      renderApp('/patients', { me: staffAndPatient });
+      const { bottomNav } = await navigations();
+
+      await click(
+        await within(bottomNav).findByRole('button', { name: t.account.menu }),
+      );
+      const menu = await screen.findByRole('dialog', { name: t.account.menu });
+      expect(within(menu).getByRole('link', myPortal)).toBeInTheDocument();
+      expect(
+        within(menu).getByText(t.portal.myPortal.hint),
+      ).toBeInTheDocument();
+    });
+
+    it('is not offered to staff without portal profiles', async () => {
+      renderApp('/patients', { me: staff });
+      const { sidebar } = await navigations();
+      await within(sidebar).findByText(user.email);
+
+      expect(screen.queryByRole('link', myPortal)).toBeNull();
+    });
+
+    it('is not offered inside the portal itself', async () => {
+      renderApp('/portal', { me: staffAndPatient });
+      const { sidebar } = await navigations();
+      await within(sidebar).findByText(user.email);
+
+      expect(screen.queryByRole('link', myPortal)).toBeNull();
+    });
+  });
+
   it('signs out from the foot of the portal sidebar', async () => {
     const { queryClient, router } = renderApp('/portal', { me: portalUser });
     const { sidebar } = await navigations();

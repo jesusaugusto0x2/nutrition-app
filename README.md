@@ -53,10 +53,10 @@ one email of each template there to preview them.
 The seed creates two verified users (development only; the seed refuses to
 run in production):
 
-| User                 | Password             | Lands on                                                      |
-| -------------------- | -------------------- | ------------------------------------------------------------- |
-| `owner@example.com`  | `nutri-dev-password` | `/patients`: owner of the seed clinic                         |
-| `portal@example.com` | `nutri-dev-password` | `/portal`: guardian of the patient Valentina R. (placeholder) |
+| User                 | Password             | Lands on                                                                                                       |
+| -------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `owner@example.com`  | `nutri-dev-password` | `/patients`: owner of the seed clinic                                                                          |
+| `portal@example.com` | `nutri-dev-password` | `/portal`: two profiles, guardian of Valentina R. and a patient herself in a second clinic (Centro Equilibrio) |
 
 Open http://localhost:4200/login and sign in with either one. To try the
 whole sign-up flow instead, register at http://localhost:4200/sign-up with any

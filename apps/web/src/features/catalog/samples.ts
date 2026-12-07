@@ -62,6 +62,7 @@ export const catalog = {
     saveBar: '36 · Barra de guardado (móvil)',
     confirmDialog: 'Diálogo de confirmación (sin número en la especificación)',
     portalProfile: 'Portal · Perfil activo y consultorio',
+    portalProfiles: 'Portal · Perfiles: cambiar, elegir y sin acceso',
     portalNotes: 'Portal · Notas de solo lectura',
     portalRecords: 'Portal · Registros de solo lectura',
     portalAccount: 'Portal · Mi cuenta',
@@ -74,6 +75,11 @@ export const catalog = {
     guardian: 'Representante',
     minor: 'Menor de edad: con talla',
     adult: 'Adulto',
+    switcher:
+      'Varios perfiles: «Cambiar» (popover en escritorio, hoja en móvil)',
+    options: 'Tarjetas de perfil (la activa resaltada)',
+    chooser: '¿A quién quieres ver?',
+    noAccess: 'Sin acceso',
   },
   labels: {
     variants: 'Variantes',
