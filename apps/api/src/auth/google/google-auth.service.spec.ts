@@ -1,6 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { CLOCK } from '../../common/clock/clock';
 import { TransactionRunner } from '../../database/transaction-runner';
+import {
+  InvitationClosedError,
+  InvitationEmailMismatchError,
+} from '../../modules/portal/portal-invitation-errors';
+import { PortalInvitationsService } from '../../modules/portal/portal-invitations.service';
 import { AuthAccountsRepository } from '../accounts/auth-accounts.repository';
 import { CredentialsRepository } from '../credentials/credentials.repository';
 import {
@@ -43,7 +48,9 @@ describe('GoogleAuthService', () => {
     findByEmailForUpdate: vi.fn(),
     createVerified: vi.fn(),
     takeOverUnverified: vi.fn(),
+    findRecipientById: vi.fn(),
   };
+  const invitations = { claim: vi.fn(), complete: vi.fn() };
   let service: GoogleAuthService;
 
   beforeEach(async () => {
@@ -59,6 +66,7 @@ describe('GoogleAuthService', () => {
         { provide: GoogleOidcClient, useValue: oidc },
         { provide: AuthAccountsRepository, useValue: accounts },
         { provide: CredentialsRepository, useValue: credentials },
+        { provide: PortalInvitationsService, useValue: invitations },
         {
           provide: TransactionRunner,
           useValue: {
@@ -255,6 +263,126 @@ describe('GoogleAuthService', () => {
         userId: 'new-user',
         created: true,
       });
+    });
+  });
+
+  describe('finishInvitation', () => {
+    const TOKEN = 'invitation-token';
+    const claimed = {
+      id: 'invitation',
+      patientId: 'patient',
+      invitedEmail: 'ana@gmail.com',
+      inviteeType: 'self' as const,
+      createdByUserId: 'inviter',
+    };
+
+    beforeEach(() => {
+      invitations.claim.mockResolvedValue(claimed);
+      invitations.complete.mockResolvedValue({ patientId: 'patient' });
+      credentials.findRecipientById.mockResolvedValue({
+        id: 'new-user',
+        email: 'ana@gmail.com',
+        name: 'Ana Torres',
+      });
+    });
+
+    it('creates the account and accepts the invitation in one transaction', async () => {
+      await expect(
+        service.finishInvitation(callbackQuery, checks, TOKEN),
+      ).resolves.toEqual({ userId: 'new-user', patientId: 'patient' });
+
+      expect(invitations.claim).toHaveBeenCalledWith(TOKEN, TX);
+      expect(credentials.createVerified).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'ana@gmail.com' }),
+        TX,
+      );
+      expect(invitations.complete).toHaveBeenCalledWith(
+        claimed,
+        { id: 'new-user', email: 'ana@gmail.com' },
+        TX,
+      );
+    });
+
+    it('grants to the stored email of an account linked by sub', async () => {
+      accounts.findUserId.mockResolvedValue('linked-user');
+      credentials.findRecipientById.mockResolvedValue({
+        id: 'linked-user',
+        email: 'old.address@gmail.com',
+        name: 'Ana',
+      });
+
+      await service.finishInvitation(callbackQuery, checks, TOKEN);
+
+      // `complete` compares this stored email with the invited one.
+      expect(invitations.complete).toHaveBeenCalledWith(
+        claimed,
+        { id: 'linked-user', email: 'old.address@gmail.com' },
+        TX,
+      );
+    });
+
+    it('refuses another Google email before touching any account', async () => {
+      oidc.exchangeCode.mockResolvedValue({
+        ...gmailIdentity,
+        email: 'someone.else@gmail.com',
+      });
+
+      await expect(
+        service.finishInvitation(callbackQuery, checks, TOKEN),
+      ).rejects.toThrow(InvitationEmailMismatchError);
+      expect(accounts.findUserId).not.toHaveBeenCalled();
+      expect(credentials.createVerified).not.toHaveBeenCalled();
+      expect(invitations.complete).not.toHaveBeenCalled();
+    });
+
+    it('creates nothing for a closed invitation', async () => {
+      invitations.claim.mockRejectedValue(new InvitationClosedError('expired'));
+
+      await expect(
+        service.finishInvitation(callbackQuery, checks, TOKEN),
+      ).rejects.toThrow(InvitationClosedError);
+      expect(credentials.createVerified).not.toHaveBeenCalled();
+      expect(invitations.complete).not.toHaveBeenCalled();
+    });
+
+    it('checks state before calling Google', async () => {
+      await expect(
+        service.finishInvitation('code=the-code&state=forged', checks, TOKEN),
+      ).rejects.toMatchObject({ reason: 'state-mismatch' });
+      expect(oidc.exchangeCode).not.toHaveBeenCalled();
+      expect(invitations.claim).not.toHaveBeenCalled();
+    });
+
+    it('requires an email Google verified', async () => {
+      oidc.exchangeCode.mockResolvedValue({
+        ...gmailIdentity,
+        emailVerified: false,
+      });
+
+      await expect(
+        service.finishInvitation(callbackQuery, checks, TOKEN),
+      ).rejects.toMatchObject({ reason: 'email-not-verified' });
+      expect(invitations.claim).not.toHaveBeenCalled();
+    });
+
+    it('keeps the rule that Google must be authoritative for an existing account', async () => {
+      oidc.exchangeCode.mockResolvedValue({
+        ...gmailIdentity,
+        email: 'ana@outlook.com',
+      });
+      invitations.claim.mockResolvedValue({
+        ...claimed,
+        invitedEmail: 'ana@outlook.com',
+      });
+      credentials.findByEmailForUpdate.mockResolvedValue({
+        ...storedUser,
+        email: 'ana@outlook.com',
+      });
+
+      await expect(
+        service.finishInvitation(callbackQuery, checks, TOKEN),
+      ).rejects.toMatchObject({ reason: 'email-not-authoritative' });
+      expect(invitations.complete).not.toHaveBeenCalled();
     });
   });
 });

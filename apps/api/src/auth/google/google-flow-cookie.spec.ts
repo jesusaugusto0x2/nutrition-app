@@ -70,17 +70,31 @@ describe('GoogleFlowCookie', () => {
     const [name, value] = response.cookie.mock.calls[0] as [string, string];
 
     expect(development.read(requestWith({ [name]: value }))).toEqual(checks);
+    expect(development.readInvitation(requestWith({ [name]: value }))).toBe(
+      null,
+    );
+  });
+
+  it('carries the invitation token of a sign-in started from an invitation', () => {
+    const response = fakeResponse();
+    development.set(response, checks, 'invitationToken_123');
+    const [name, value] = response.cookie.mock.calls[0] as [string, string];
+    const request = requestWith({ [name]: value });
+
+    expect(development.read(request)).toEqual(checks);
+    expect(development.readInvitation(request)).toBe('invitationToken_123');
   });
 
   it.each([
     ['no cookies', undefined],
     ['another cookie', { other: 'a.b.c' }],
     ['too few parts', { [DEVELOPMENT_GOOGLE_FLOW_COOKIE]: 'a.b' }],
-    ['too many parts', { [DEVELOPMENT_GOOGLE_FLOW_COOKIE]: 'a.b.c.d' }],
+    ['too many parts', { [DEVELOPMENT_GOOGLE_FLOW_COOKIE]: 'a.b.c.d.e' }],
     ['an empty part', { [DEVELOPMENT_GOOGLE_FLOW_COOKIE]: 'a..c' }],
     ['unexpected characters', { [DEVELOPMENT_GOOGLE_FLOW_COOKIE]: 'a.b.c d' }],
     ['a value that is not text', { [DEVELOPMENT_GOOGLE_FLOW_COOKIE]: {} }],
   ])('reads %s as no flow', (_case, cookies) => {
     expect(development.read(requestWith(cookies))).toBeNull();
+    expect(development.readInvitation(requestWith(cookies))).toBeNull();
   });
 });
