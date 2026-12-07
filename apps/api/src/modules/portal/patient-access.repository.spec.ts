@@ -34,6 +34,123 @@ describe('PatientAccessRepository', () => {
     return row;
   }
 
+  describe('grant', () => {
+    const NOW = new Date('2026-12-07T10:00:00.000Z');
+
+    async function grantRows(userId: string, patientId: string) {
+      return connection.db
+        .select()
+        .from(patientAccess)
+        .where(eq(patientAccess.userId, userId))
+        .then((rows) => rows.filter((row) => row.patientId === patientId));
+    }
+
+    it('creates an active grant with its inviter', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+      const user = await insertUser(connection.db);
+      const inviter = await insertUser(connection.db);
+
+      await connection.db.transaction((tx) =>
+        repository.grant(
+          {
+            userId: user.id,
+            patientId: patient.id,
+            relationship: 'guardian',
+            invitedByUserId: inviter.id,
+          },
+          NOW,
+          tx,
+        ),
+      );
+
+      const rows = await grantRows(user.id, patient.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        relationship: 'guardian',
+        invitedByUserId: inviter.id,
+        revokedAt: null,
+        createdAt: NOW,
+      });
+    });
+
+    it('reactivates a revoked grant instead of inserting a second row', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+      const user = await insertUser(connection.db);
+      const inviter = await insertUser(connection.db);
+      const revoked = await insertPatientAccess(
+        connection.db,
+        user.id,
+        patient.id,
+        {
+          relationship: 'self',
+          revokedAt: REVOKED_AT,
+          lastAccessedAt: REVOKED_AT,
+        },
+      );
+
+      await connection.db.transaction((tx) =>
+        repository.grant(
+          {
+            userId: user.id,
+            patientId: patient.id,
+            relationship: 'guardian',
+            invitedByUserId: inviter.id,
+          },
+          NOW,
+          tx,
+        ),
+      );
+
+      const rows = await grantRows(user.id, patient.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id: revoked.id,
+        relationship: 'guardian',
+        invitedByUserId: inviter.id,
+        revokedAt: null,
+        lastAccessedAt: null,
+        createdAt: NOW,
+      });
+    });
+
+    it('leaves an active grant untouched', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+      const user = await insertUser(connection.db);
+      const inviter = await insertUser(connection.db);
+      const active = await insertPatientAccess(
+        connection.db,
+        user.id,
+        patient.id,
+        { relationship: 'self' },
+      );
+
+      await connection.db.transaction((tx) =>
+        repository.grant(
+          {
+            userId: user.id,
+            patientId: patient.id,
+            relationship: 'guardian',
+            invitedByUserId: inviter.id,
+          },
+          NOW,
+          tx,
+        ),
+      );
+
+      const rows = await grantRows(user.id, patient.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id: active.id,
+        relationship: 'self',
+        invitedByUserId: null,
+        createdAt: active.createdAt,
+      });
+    });
+  });
+
   describe('findGrantsByUser', () => {
     it('lists the active grants of the user with their clinic, across clinics', async () => {
       const firstClinic = await insertClinic(connection.db);

@@ -7,30 +7,53 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type AcceptedPortalInvitation,
   type AuthUser,
   type CreatePortalInvitationInput,
   normalizeEmail,
   type Patient,
   type PendingPortalInvitation,
   PORTAL_INVITATION_TTL_DAYS,
+  type PortalInvitationClosedState,
+  type PortalInvitationLookup,
+  type PortalInviteeType,
   type PortalInvitationWithLink,
 } from '@nutri/schemas';
 import {
   generateOpaqueToken,
   hashOpaqueToken,
+  isWellFormedOpaqueToken,
 } from '../../auth/tokens/opaque-token';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { APP_CONFIG, type AppConfig } from '../../config/app-config';
-import { TransactionRunner } from '../../database/transaction-runner';
+import {
+  type Transaction,
+  TransactionRunner,
+} from '../../database/transaction-runner';
 import { portalInvitationUrl } from '../../mail/mail-templates';
 import { MailDeliveryError, MailService } from '../../mail/mail.service';
 import { ClinicsService } from '../clinics/clinics.service';
 import { PatientsService } from '../patients/patients.service';
+import { PatientAccessService } from './patient-access.service';
+import {
+  InvitationClosedError,
+  InvitationEmailMismatchError,
+} from './portal-invitation-errors';
 import { toPortalInvitation } from './portal-invitations.mapper';
 import {
+  type InvitationByToken,
   type PortalInvitationRow,
   PortalInvitationsRepository,
 } from './portal-invitations.repository';
+
+/** A pending invitation, locked for acceptance (see `claim`). */
+export interface ClaimedInvitation {
+  id: string;
+  patientId: string;
+  invitedEmail: string;
+  inviteeType: PortalInviteeType;
+  createdByUserId: string;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -41,9 +64,11 @@ interface Inviter {
 }
 
 /**
- * Portal invitations, clinic side (docs/portal.md): create, read the pending
- * one, resend and cancel. Accepting an invitation is #132. The raw token
- * exists only in the create and resend responses and in the email.
+ * Portal invitations (docs/portal.md). Clinic side: create, read the pending
+ * one, resend and cancel. Invitee side: the public lookup, and `claim` /
+ * `complete`, which the auth module runs inside the transaction that also
+ * creates or resolves the account (this module cannot import auth). The raw
+ * token exists only in the create and resend responses and in the email.
  */
 @Injectable()
 export class PortalInvitationsService {
@@ -53,11 +78,108 @@ export class PortalInvitationsService {
     private readonly repository: PortalInvitationsRepository,
     private readonly patients: PatientsService,
     private readonly clinics: ClinicsService,
+    private readonly patientAccess: PatientAccessService,
     private readonly mail: MailService,
     private readonly transactions: TransactionRunner,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /**
+   * What the public invitation page shows for a link. A closed link carries
+   * only its state. Read-only: nothing changes, whoever asks.
+   */
+  async lookup(token: string): Promise<PortalInvitationLookup> {
+    const invitation = await this.findByToken(token);
+    const state = invitationState(invitation, this.clock.now());
+    if (state !== 'pending' || !invitation) {
+      return {
+        state: state === 'pending' ? 'invalid' : state,
+        invitation: null,
+      };
+    }
+    return {
+      state: 'pending',
+      invitation: {
+        inviterName: invitation.inviterName,
+        clinicName: invitation.clinicName,
+        patientFirstName: invitation.patientFirstName,
+        inviteeType: invitation.inviteeType,
+        invitedEmail: invitation.invitedEmail,
+        expiresAt: invitation.expiresAt.toISOString(),
+      },
+    };
+  }
+
+  /**
+   * Locks a pending invitation inside the acceptance transaction and returns
+   * it; otherwise throws `InvitationClosedError` with its state. The lock
+   * makes two acceptances of one token run one after the other.
+   */
+  async claim(token: string, tx: Transaction): Promise<ClaimedInvitation> {
+    const invitation = await this.findByToken(token, tx);
+    const state = invitationState(invitation, this.clock.now());
+    if (state !== 'pending' || !invitation) {
+      throw new InvitationClosedError(state === 'pending' ? 'invalid' : state);
+    }
+    return {
+      id: invitation.id,
+      patientId: invitation.patientId,
+      invitedEmail: invitation.invitedEmail,
+      inviteeType: invitation.inviteeType,
+      createdByUserId: invitation.createdByUserId,
+    };
+  }
+
+  /**
+   * Turns a claimed invitation into a grant for `user`, in the same
+   * transaction: the user's email must be the invited one (D4). Grants first,
+   * then marks the invitation accepted with a conditional update.
+   */
+  async complete(
+    invitation: ClaimedInvitation,
+    user: { id: string; email: string },
+    tx: Transaction,
+  ): Promise<AcceptedPortalInvitation> {
+    if (normalizeEmail(user.email) !== invitation.invitedEmail) {
+      throw new InvitationEmailMismatchError();
+    }
+    const now = this.clock.now();
+    await this.patientAccess.grant(
+      {
+        userId: user.id,
+        patientId: invitation.patientId,
+        relationship: invitation.inviteeType,
+        invitedByUserId: invitation.createdByUserId,
+      },
+      now,
+      tx,
+    );
+    if (!(await this.repository.markAccepted(invitation.id, now, tx))) {
+      throw new InvitationClosedError('used');
+    }
+    return { patientId: invitation.patientId };
+  }
+
+  /** `claim` and `complete` for a user who already has an account. */
+  async accept(
+    token: string,
+    user: { id: string; email: string },
+    tx: Transaction,
+  ): Promise<AcceptedPortalInvitation> {
+    return this.complete(await this.claim(token, tx), user, tx);
+  }
+
+  /** A malformed token never reaches the database. */
+  private findByToken(
+    token: string,
+    tx?: Transaction,
+  ): Promise<InvitationByToken | null> {
+    if (!isWellFormedOpaqueToken(token)) {
+      return Promise.resolve(null);
+    }
+    return this.repository.findByTokenHash(hashOpaqueToken(token), tx);
+  }
 
   /** Any staff member can see whether an invitation is pending. */
   async getPending(
@@ -227,6 +349,35 @@ export class PortalInvitationsService {
       this.logger.error(error.message);
     }
   }
+}
+
+/**
+ * The state of the invitation behind a link (docs/portal.md):
+ * - unknown token (never issued, or replaced by a resend) or a soft-deleted
+ *   patient: `invalid`;
+ * - accepted: `used`;
+ * - cancelled by the clinic before it expired: `invalid`;
+ * - past `expires_at`: `expired`, also when a later invitation closed it
+ *   (that close is recorded as a cancel after the expiry);
+ * - otherwise `pending`.
+ */
+export function invitationState(
+  invitation: InvitationByToken | null,
+  now: Date,
+): 'pending' | PortalInvitationClosedState {
+  if (!invitation || invitation.patientDeleted) {
+    return 'invalid';
+  }
+  if (invitation.acceptedAt) {
+    return 'used';
+  }
+  if (invitation.cancelledAt && invitation.cancelledAt < invitation.expiresAt) {
+    return 'invalid';
+  }
+  if (invitation.expiresAt <= now) {
+    return 'expired';
+  }
+  return invitation.cancelledAt ? 'invalid' : 'pending';
 }
 
 function expiryFrom(now: Date): Date {

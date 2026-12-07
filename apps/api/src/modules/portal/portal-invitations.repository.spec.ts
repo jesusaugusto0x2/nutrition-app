@@ -283,6 +283,115 @@ describe('PortalInvitationsRepository', () => {
     });
   });
 
+  describe('findByTokenHash', () => {
+    it('finds the invitation with its inviter, clinic and patient names', async () => {
+      const clinic = await insertClinic(connection.db, 'Nutrición Rojas');
+      const patient = await insertPatient(connection.db, clinic.id, {
+        firstName: 'Laura',
+      });
+      const inviter = await insertUser(connection.db, {
+        name: 'Carmen Rojas',
+      });
+      const invitation = newInvitation(patient.id, inviter.id);
+      const created = await repository.create(clinic.id, invitation);
+
+      await expect(
+        repository.findByTokenHash(invitation.tokenHash),
+      ).resolves.toEqual({
+        id: created?.id,
+        patientId: patient.id,
+        clinicId: clinic.id,
+        invitedEmail: 'ana@example.com',
+        inviteeType: 'self',
+        expiresAt: IN_A_WEEK,
+        acceptedAt: null,
+        cancelledAt: null,
+        createdByUserId: inviter.id,
+        inviterName: 'Carmen Rojas',
+        clinicName: 'Nutrición Rojas',
+        patientFirstName: 'Laura',
+        patientDeleted: false,
+      });
+    });
+
+    it('returns null for an unknown token hash', async () => {
+      await expect(
+        repository.findByTokenHash('no-such-hash'),
+      ).resolves.toBeNull();
+    });
+
+    it('reports a soft-deleted patient', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id, {
+        deletedAt: YESTERDAY,
+      });
+      const inviter = await insertUser(connection.db);
+      const invitation = newInvitation(patient.id, inviter.id);
+      await repository.create(clinic.id, invitation);
+
+      const found = await repository.findByTokenHash(invitation.tokenHash);
+      expect(found?.patientDeleted).toBe(true);
+    });
+
+    it('also works inside a transaction, locking the row', async () => {
+      const { clinic, patient, inviter } = await setUp();
+      const invitation = newInvitation(patient.id, inviter.id);
+      await repository.create(clinic.id, invitation);
+
+      const found = await connection.db.transaction((tx) =>
+        repository.findByTokenHash(invitation.tokenHash, tx),
+      );
+      expect(found?.patientId).toBe(patient.id);
+    });
+  });
+
+  describe('markAccepted', () => {
+    it('accepts a pending invitation once', async () => {
+      const { clinic, patient, inviter } = await setUp();
+      const created = await repository.create(
+        clinic.id,
+        newInvitation(patient.id, inviter.id),
+      );
+      const id = created?.id ?? '';
+
+      await expect(
+        connection.db.transaction((tx) => repository.markAccepted(id, NOW, tx)),
+      ).resolves.toBe(true);
+      await expect(
+        connection.db.transaction((tx) => repository.markAccepted(id, NOW, tx)),
+      ).resolves.toBe(false);
+    });
+
+    it('does not accept an expired invitation', async () => {
+      const { clinic, patient, inviter } = await setUp();
+      const created = await repository.create(
+        clinic.id,
+        newInvitation(patient.id, inviter.id, { expiresAt: YESTERDAY }),
+      );
+
+      await expect(
+        connection.db.transaction((tx) =>
+          repository.markAccepted(created?.id ?? '', NOW, tx),
+        ),
+      ).resolves.toBe(false);
+    });
+
+    it('does not accept a cancelled invitation', async () => {
+      const { clinic, patient, inviter } = await setUp();
+      const created = await repository.create(
+        clinic.id,
+        newInvitation(patient.id, inviter.id),
+      );
+      await repository.cancel(clinic.id, patient.id, created?.id ?? '', NOW);
+
+      await expect(
+        connection.db.transaction((tx) =>
+          repository.markAccepted(created?.id ?? '', NOW, tx),
+        ),
+      ).resolves.toBe(false);
+    });
+  });
+
   describe('hasAccess', () => {
     it('is true when the email already has a grant to the patient', async () => {
       const { clinic, patient } = await setUp();
