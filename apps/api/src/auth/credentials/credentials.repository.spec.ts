@@ -62,6 +62,28 @@ describe('CredentialsRepository', () => {
     });
   });
 
+  describe('findRecipientById', () => {
+    it('returns the stored email and name, never the password hash', async () => {
+      const user = await insertUser(connection.db, {
+        email: 'recipient@example.com',
+        name: 'Laura',
+        passwordHash: 'hash',
+      });
+
+      await expect(repository.findRecipientById(user.id)).resolves.toEqual({
+        id: user.id,
+        email: 'recipient@example.com',
+        name: 'Laura',
+      });
+    });
+
+    it('returns undefined for an unknown user', async () => {
+      await expect(
+        repository.findRecipientById('00000000-0000-4000-8000-000000000099'),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('findByEmailForUpdate', () => {
     it('finds the user inside the transaction', async () => {
       const user = await insertUser(connection.db, {
