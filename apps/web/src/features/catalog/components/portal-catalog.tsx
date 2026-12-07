@@ -8,15 +8,20 @@ import {
   PediatricNote,
   ReadOnlyFooter,
 } from '@/features/portal/components/portal-notes';
+import { NoAccessScreen } from '@/features/portal/components/no-access-screen';
 import {
+  ActiveProfileRow,
   ClinicBlock,
   ProfileChip,
 } from '@/features/portal/components/portal-shell';
+import { ProfileChooser } from '@/features/portal/components/profile-chooser';
+import { ProfileOption } from '@/features/portal/components/profile-option';
 import { portalRecordColumns } from '@/features/portal/progress';
 import {
   samplePortalConsultations,
   samplePortalGuardian,
   samplePortalMinorConsultations,
+  samplePortalOtherClinic,
   samplePortalSelf,
 } from '../sample-portal';
 import { catalog } from '../samples';
@@ -24,7 +29,14 @@ import { CatalogRow, CatalogSection } from './catalog-section';
 
 const { components, portal } = catalog;
 
-/** Pieces of the patient portal screens (#95), all read-only. */
+/** Laura in two clinics and as Sofía's guardian (#96). */
+const sampleProfiles = [
+  samplePortalSelf,
+  samplePortalOtherClinic,
+  samplePortalGuardian,
+];
+
+/** Pieces of the patient portal screens (#95, #96), all read-only. */
 export function PortalCatalog() {
   return (
     <>
@@ -40,6 +52,51 @@ export function PortalCatalog() {
         <CatalogRow label={portal.phone} className="items-start">
           <ProfileChip profile={samplePortalSelf} className="w-[320px]" />
           <ProfileChip profile={samplePortalGuardian} className="w-[320px]" />
+        </CatalogRow>
+      </CatalogSection>
+
+      <CatalogSection id="portal-profiles" title={components.portalProfiles}>
+        <CatalogRow label={portal.switcher} className="items-start">
+          <div className="w-[240px]">
+            <ActiveProfileRow
+              profile={samplePortalSelf}
+              profiles={sampleProfiles}
+            />
+          </div>
+          <ProfileChip
+            profile={samplePortalSelf}
+            profiles={sampleProfiles}
+            className="w-[340px]"
+          />
+        </CatalogRow>
+        <CatalogRow label={portal.options} className="items-start">
+          <div className="flex w-[380px] flex-col gap-2">
+            {sampleProfiles.map((profile) => (
+              <ProfileOption
+                key={profile.patientId}
+                profile={profile}
+                to="."
+                active={profile.patientId === samplePortalSelf.patientId}
+              />
+            ))}
+          </div>
+        </CatalogRow>
+        <CatalogRow label={portal.chooser} className="items-start">
+          <div className="flex w-[440px]">
+            <ProfileChooser
+              profiles={sampleProfiles}
+              email="laura@example.com"
+              onSignOut={() => undefined}
+            />
+          </div>
+        </CatalogRow>
+        <CatalogRow label={portal.noAccess} className="items-start">
+          <div className="flex w-[440px]">
+            <NoAccessScreen
+              email="laura@example.com"
+              onSignOut={() => undefined}
+            />
+          </div>
         </CatalogRow>
       </CatalogSection>
 

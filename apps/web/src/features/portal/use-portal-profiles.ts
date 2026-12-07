@@ -5,11 +5,10 @@ import { portalMeQueryOptions } from './api';
 import { resolveActiveProfile } from './profiles';
 
 /**
- * Every profile of the caller and the one on screen, from `?patient=`
- * (first profile when absent or not the caller's). The `_portal` layout
- * loader has already cached the profiles. The seam for #96: its switcher
- * writes `patient`, and its «Sin acceso» screen takes over when `active`
- * is `null`.
+ * Every profile of the caller and the one on screen, from `?patient=`. The
+ * `_portal` guard has already made `patient` explicit (or sent the account
+ * to the chooser), so the first-profile fallback is only a safety net.
+ * `active` is `null` when no profile is left: the layout shows «Sin acceso».
  */
 export function usePortalProfiles(): {
   profiles: readonly PortalProfile[];
