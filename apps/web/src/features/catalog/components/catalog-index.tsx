@@ -78,6 +78,7 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
     family: families.portal,
     sections: [
       ['portal-profile', components.portalProfile],
+      ['portal-profiles', components.portalProfiles],
       ['portal-notes', components.portalNotes],
       ['portal-records', components.portalRecords],
       ['portal-account', components.portalAccount],
