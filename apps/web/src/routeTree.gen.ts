@@ -22,11 +22,14 @@ import { Route as ClinicInicioRouteImport } from './routes/_clinic/inicio'
 import { Route as ClinicProximamenteRouteImport } from './routes/_clinic/proximamente'
 import { Route as LinkResetPasswordRouteImport } from './routes/_link/reset-password'
 import { Route as LinkVerifyEmailRouteImport } from './routes/_link/verify-email'
-import { Route as PortalPortalRouteImport } from './routes/_portal/portal'
 import { Route as DevComponentsRouteImport } from './routes/dev/components'
 import { Route as ClinicPatientsIndexRouteImport } from './routes/_clinic/patients/index'
 import { Route as ClinicPatientsPatientIdRouteImport } from './routes/_clinic/patients/$patientId'
 import { Route as ClinicPatientsNewRouteImport } from './routes/_clinic/patients/new'
+import { Route as PortalPortalIndexRouteImport } from './routes/_portal/portal/index'
+import { Route as PortalPortalCuentaRouteImport } from './routes/_portal/portal/cuenta'
+import { Route as PortalPortalInicioRouteImport } from './routes/_portal/portal/inicio'
+import { Route as PortalPortalProgresoRouteImport } from './routes/_portal/portal/progreso'
 import { Route as ClinicPatientsPatientIdIndexRouteImport } from './routes/_clinic/patients/$patientId/index'
 import { Route as ClinicPatientsPatientIdControlMedidasRouteImport } from './routes/_clinic/patients/$patientId/control-medidas'
 import { Route as ClinicPatientsPatientIdEditRouteImport } from './routes/_clinic/patients/$patientId/edit'
@@ -96,11 +99,6 @@ const LinkVerifyEmailRoute = LinkVerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => LinkRoute,
 } as any)
-const PortalPortalRoute = PortalPortalRouteImport.update({
-  id: '/portal',
-  path: '/portal',
-  getParentRoute: () => PortalRoute,
-} as any)
 const DevComponentsRoute = DevComponentsRouteImport.update({
   id: '/dev/components',
   path: '/dev/components',
@@ -120,6 +118,26 @@ const ClinicPatientsNewRoute = ClinicPatientsNewRouteImport.update({
   id: '/patients/new',
   path: '/patients/new',
   getParentRoute: () => ClinicRoute,
+} as any)
+const PortalPortalIndexRoute = PortalPortalIndexRouteImport.update({
+  id: '/portal/',
+  path: '/portal/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPortalCuentaRoute = PortalPortalCuentaRouteImport.update({
+  id: '/portal/cuenta',
+  path: '/portal/cuenta',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPortalInicioRoute = PortalPortalInicioRouteImport.update({
+  id: '/portal/inicio',
+  path: '/portal/inicio',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPortalProgresoRoute = PortalPortalProgresoRouteImport.update({
+  id: '/portal/progreso',
+  path: '/portal/progreso',
+  getParentRoute: () => PortalRoute,
 } as any)
 const ClinicPatientsPatientIdIndexRoute =
   ClinicPatientsPatientIdIndexRouteImport.update({
@@ -174,11 +192,14 @@ export interface FileRoutesByFullPath {
   '/proximamente': typeof ClinicProximamenteRoute
   '/reset-password': typeof LinkResetPasswordRoute
   '/verify-email': typeof LinkVerifyEmailRoute
-  '/portal': typeof PortalPortalRoute
   '/dev/components': typeof DevComponentsRoute
   '/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
   '/patients/new': typeof ClinicPatientsNewRoute
+  '/portal/cuenta': typeof PortalPortalCuentaRoute
+  '/portal/inicio': typeof PortalPortalInicioRoute
+  '/portal/progreso': typeof PortalPortalProgresoRoute
   '/patients/': typeof ClinicPatientsIndexRoute
+  '/portal/': typeof PortalPortalIndexRoute
   '/patients/$patientId/control-medidas': typeof ClinicPatientsPatientIdControlMedidasRoute
   '/patients/$patientId/edit': typeof ClinicPatientsPatientIdEditRoute
   '/patients/$patientId/historia': typeof ClinicPatientsPatientIdHistoriaRoute
@@ -197,10 +218,13 @@ export interface FileRoutesByTo {
   '/proximamente': typeof ClinicProximamenteRoute
   '/reset-password': typeof LinkResetPasswordRoute
   '/verify-email': typeof LinkVerifyEmailRoute
-  '/portal': typeof PortalPortalRoute
   '/dev/components': typeof DevComponentsRoute
   '/patients/new': typeof ClinicPatientsNewRoute
+  '/portal/cuenta': typeof PortalPortalCuentaRoute
+  '/portal/inicio': typeof PortalPortalInicioRoute
+  '/portal/progreso': typeof PortalPortalProgresoRoute
   '/patients': typeof ClinicPatientsIndexRoute
+  '/portal': typeof PortalPortalIndexRoute
   '/patients/$patientId/control-medidas': typeof ClinicPatientsPatientIdControlMedidasRoute
   '/patients/$patientId/edit': typeof ClinicPatientsPatientIdEditRoute
   '/patients/$patientId/historia': typeof ClinicPatientsPatientIdHistoriaRoute
@@ -224,11 +248,14 @@ export interface FileRoutesById {
   '/_clinic/proximamente': typeof ClinicProximamenteRoute
   '/_link/reset-password': typeof LinkResetPasswordRoute
   '/_link/verify-email': typeof LinkVerifyEmailRoute
-  '/_portal/portal': typeof PortalPortalRoute
   '/dev/components': typeof DevComponentsRoute
   '/_clinic/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
   '/_clinic/patients/new': typeof ClinicPatientsNewRoute
+  '/_portal/portal/cuenta': typeof PortalPortalCuentaRoute
+  '/_portal/portal/inicio': typeof PortalPortalInicioRoute
+  '/_portal/portal/progreso': typeof PortalPortalProgresoRoute
   '/_clinic/patients/': typeof ClinicPatientsIndexRoute
+  '/_portal/portal/': typeof PortalPortalIndexRoute
   '/_clinic/patients/$patientId/control-medidas': typeof ClinicPatientsPatientIdControlMedidasRoute
   '/_clinic/patients/$patientId/edit': typeof ClinicPatientsPatientIdEditRoute
   '/_clinic/patients/$patientId/historia': typeof ClinicPatientsPatientIdHistoriaRoute
@@ -249,11 +276,14 @@ export interface FileRouteTypes {
     | '/proximamente'
     | '/reset-password'
     | '/verify-email'
-    | '/portal'
     | '/dev/components'
     | '/patients/$patientId'
     | '/patients/new'
+    | '/portal/cuenta'
+    | '/portal/inicio'
+    | '/portal/progreso'
     | '/patients/'
+    | '/portal/'
     | '/patients/$patientId/control-medidas'
     | '/patients/$patientId/edit'
     | '/patients/$patientId/historia'
@@ -272,10 +302,13 @@ export interface FileRouteTypes {
     | '/proximamente'
     | '/reset-password'
     | '/verify-email'
-    | '/portal'
     | '/dev/components'
     | '/patients/new'
+    | '/portal/cuenta'
+    | '/portal/inicio'
+    | '/portal/progreso'
     | '/patients'
+    | '/portal'
     | '/patients/$patientId/control-medidas'
     | '/patients/$patientId/edit'
     | '/patients/$patientId/historia'
@@ -298,11 +331,14 @@ export interface FileRouteTypes {
     | '/_clinic/proximamente'
     | '/_link/reset-password'
     | '/_link/verify-email'
-    | '/_portal/portal'
     | '/dev/components'
     | '/_clinic/patients/$patientId'
     | '/_clinic/patients/new'
+    | '/_portal/portal/cuenta'
+    | '/_portal/portal/inicio'
+    | '/_portal/portal/progreso'
     | '/_clinic/patients/'
+    | '/_portal/portal/'
     | '/_clinic/patients/$patientId/control-medidas'
     | '/_clinic/patients/$patientId/edit'
     | '/_clinic/patients/$patientId/historia'
@@ -415,13 +451,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LinkVerifyEmailRouteImport
       parentRoute: typeof LinkRoute
     }
-    '/_portal/portal': {
-      id: '/_portal/portal'
-      path: '/portal'
-      fullPath: '/portal'
-      preLoaderRoute: typeof PortalPortalRouteImport
-      parentRoute: typeof PortalRoute
-    }
     '/dev/components': {
       id: '/dev/components'
       path: '/dev/components'
@@ -449,6 +478,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/patients/new'
       preLoaderRoute: typeof ClinicPatientsNewRouteImport
       parentRoute: typeof ClinicRoute
+    }
+    '/_portal/portal/': {
+      id: '/_portal/portal/'
+      path: '/portal'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalPortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/portal/cuenta': {
+      id: '/_portal/portal/cuenta'
+      path: '/portal/cuenta'
+      fullPath: '/portal/cuenta'
+      preLoaderRoute: typeof PortalPortalCuentaRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/portal/inicio': {
+      id: '/_portal/portal/inicio'
+      path: '/portal/inicio'
+      fullPath: '/portal/inicio'
+      preLoaderRoute: typeof PortalPortalInicioRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/portal/progreso': {
+      id: '/_portal/portal/progreso'
+      path: '/portal/progreso'
+      fullPath: '/portal/progreso'
+      preLoaderRoute: typeof PortalPortalProgresoRouteImport
+      parentRoute: typeof PortalRoute
     }
     '/_clinic/patients/$patientId/': {
       id: '/_clinic/patients/$patientId/'
@@ -577,11 +634,17 @@ const LinkRouteChildren: LinkRouteChildren = {
 const LinkRouteWithChildren = LinkRoute._addFileChildren(LinkRouteChildren)
 
 interface PortalRouteChildren {
-  PortalPortalRoute: typeof PortalPortalRoute
+  PortalPortalCuentaRoute: typeof PortalPortalCuentaRoute
+  PortalPortalInicioRoute: typeof PortalPortalInicioRoute
+  PortalPortalProgresoRoute: typeof PortalPortalProgresoRoute
+  PortalPortalIndexRoute: typeof PortalPortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
-  PortalPortalRoute: PortalPortalRoute,
+  PortalPortalCuentaRoute: PortalPortalCuentaRoute,
+  PortalPortalInicioRoute: PortalPortalInicioRoute,
+  PortalPortalProgresoRoute: PortalPortalProgresoRoute,
+  PortalPortalIndexRoute: PortalPortalIndexRoute,
 }
 
 const PortalRouteWithChildren =

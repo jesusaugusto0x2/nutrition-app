@@ -1,4 +1,3 @@
-import type { Consultation } from '@nutri/schemas';
 import { calculateBmi } from '@nutri/utils';
 import { PencilIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -12,6 +11,7 @@ import {
   columnHeader,
   latestHeight,
   type MeasureColumn,
+  type MeasuredConsultation,
   measureColumns,
   type MeasureKey,
 } from '../measurements';
@@ -27,7 +27,9 @@ import { ChangeText } from './change-text';
 /**
  * How «Editar» works: either an inline correction (`editingId`, `onEdit`,
  * `onSave`, as in the catalog) or `editAction`, which renders the button
- * itself, e.g. a link to the consultation form. `editAction` wins.
+ * itself, e.g. a link to the consultation form. `editAction` wins. With
+ * neither (the patient portal) the records are read-only: no button and no
+ * action column.
  */
 export interface RecordsEditingProps {
   /** Record being corrected, if any. */
@@ -35,12 +37,19 @@ export interface RecordsEditingProps {
   /** Starts (id) or cancels (`null`) a correction. */
   onEdit?: (id: string | null) => void;
   onSave?: (id: string, values: RecordValues) => void;
-  editAction?: (consultation: Consultation) => ReactNode;
+  editAction?: (consultation: MeasuredConsultation) => ReactNode;
+}
+
+/** Whether the records offer «Editar» at all. */
+export function isEditable({ onEdit, editAction }: RecordsEditingProps) {
+  return Boolean(onEdit ?? editAction);
 }
 
 interface RecordsTableProps extends RecordsEditingProps {
   /** Every consultation of the patient, most recent first. */
-  consultations: readonly Consultation[];
+  consultations: readonly MeasuredConsultation[];
+  /** Columns after the date; the staff set by default. */
+  columns?: readonly MeasureColumn[];
   /** Rows shown (pagination); totals always use every consultation. */
   range?: readonly [start: number, end: number];
   className?: string;
@@ -56,6 +65,7 @@ const edges = '[&>:first-child]:pl-6 [&>:last-child]:pr-6';
  */
 export function RecordsTable({
   consultations,
+  columns = measureColumns,
   range,
   editingId,
   onEdit,
@@ -63,9 +73,10 @@ export function RecordsTable({
   editAction,
   className,
 }: RecordsTableProps) {
-  const rows = buildRecordRows(consultations);
+  const editable = isEditable({ onEdit, editAction });
+  const rows = buildRecordRows(consultations, columns);
   const visible = range ? rows.slice(range[0], range[1]) : rows;
-  const totals = totalChanges(consultations);
+  const totals = totalChanges(consultations, columns);
   const oldest = consultations[consultations.length - 1];
   const newest = consultations[0];
   const fallbackHeight = latestHeight(consultations);
@@ -80,10 +91,10 @@ export function RecordsTable({
       <table className="w-full min-w-[940px] table-fixed border-collapse">
         <colgroup>
           <col className="w-[174px]" />
-          {measureColumns.map((column) => (
+          {columns.map((column) => (
             <col key={column.key} />
           ))}
-          <col className="w-[174px]" />
+          {editable && <col className="w-[174px]" />}
         </colgroup>
         <thead>
           <tr
@@ -95,12 +106,12 @@ export function RecordsTable({
             <th scope="col" className="text-left">
               {t.consultations.date}
             </th>
-            {measureColumns.map((column) => (
+            {columns.map((column) => (
               <th key={column.key} scope="col" className="px-1 text-center">
                 {columnHeader(column)}
               </th>
             ))}
-            <td />
+            {editable && <td />}
           </tr>
         </thead>
         <tbody>
@@ -121,7 +132,7 @@ export function RecordsTable({
                 key={row.consultation.id}
                 row={row}
                 action={
-                  editAction ? (
+                  !editable ? undefined : editAction ? (
                     editAction(row.consultation)
                   ) : (
                     <EditButton
@@ -162,7 +173,7 @@ export function RecordsTable({
                   )}
                 </td>
               ))}
-              <td />
+              {editable && <td />}
             </tr>
           </tfoot>
         )}
@@ -171,10 +182,11 @@ export function RecordsTable({
   );
 }
 
-function rowTag(row: RecordRow): string | null {
+/** The tag under a row's date, shared with `RecordCards`. */
+export function rowTag(row: RecordRow): string {
   if (row.isLatest) return t.consultations.latest;
   if (row.isFirst) return t.consultations.first;
-  return null;
+  return t.consultations.numberOf(row.number, row.total);
 }
 
 /** «Editar» of the inline correction, shared with `RecordCards`. */
@@ -200,19 +212,23 @@ export function EditButton({
   );
 }
 
-function ReadingRow({ row, action }: { row: RecordRow; action: ReactNode }) {
+function ReadingRow({
+  row,
+  action,
+}: {
+  row: RecordRow;
+  /** `undefined`: read-only, no action cell. */
+  action: ReactNode | undefined;
+}) {
   const date = formatDate(row.consultation.date);
-  const tag = rowTag(row);
 
   return (
     <tr className={cn(edges, 'h-[76px] border-b border-divider')}>
       <th scope="row" className="text-left">
         <span className="block font-bold">{date}</span>
-        {tag && (
-          <span className="block text-sm font-normal text-muted-foreground">
-            {tag}
-          </span>
-        )}
+        <span className="block text-sm font-normal text-muted-foreground">
+          {rowTag(row)}
+        </span>
       </th>
       {row.cells.map(({ column, value, change }) => (
         <td key={column.key} className="text-center leading-tight">
@@ -235,7 +251,7 @@ function ReadingRow({ row, action }: { row: RecordRow; action: ReactNode }) {
           </span>
         </td>
       ))}
-      <td className="text-right">{action}</td>
+      {action !== undefined && <td className="text-right">{action}</td>}
     </tr>
   );
 }

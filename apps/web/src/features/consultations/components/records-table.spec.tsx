@@ -60,6 +60,17 @@ function Editable({
 }
 
 describe('RecordsTable', () => {
+  it('is read-only without an edit handler or action', () => {
+    render(<RecordsTable consultations={consultations} />);
+
+    expect(
+      screen.queryByRole('button', { name: /editar/i }),
+    ).not.toBeInTheDocument();
+    // Date + six measures: no empty action column.
+    const [header] = screen.getAllByRole('row');
+    expect(header.children).toHaveLength(7);
+  });
+
   it('lists consultations most recent first with their changes', () => {
     render(<Editable onSave={vi.fn()} />);
     const [, latest, , first] = screen.getAllByRole('row');

@@ -1,11 +1,17 @@
-import type { Consultation } from '@nutri/schemas';
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/i18n';
 import { formatDate, formatQuantity } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { columnHeader, latestHeight, type MeasureKey } from '../measurements';
+import {
+  columnHeader,
+  latestHeight,
+  type MeasureColumn,
+  type MeasuredConsultation,
+  measureColumns,
+  type MeasureKey,
+} from '../measurements';
 import {
   draftFrom,
   readDraft,
@@ -17,12 +23,16 @@ import { ChangeText } from './change-text';
 import {
   draftBmi,
   EditButton,
+  isEditable,
   type RecordsEditingProps,
+  rowTag,
 } from './records-table';
 
 interface RecordCardsProps extends RecordsEditingProps {
   /** Every consultation of the patient, most recent first. */
-  consultations: readonly Consultation[];
+  consultations: readonly MeasuredConsultation[];
+  /** Figures of each card; the staff set by default. */
+  columns?: readonly MeasureColumn[];
   range?: readonly [start: number, end: number];
   className?: string;
 }
@@ -33,6 +43,7 @@ interface RecordCardsProps extends RecordsEditingProps {
  */
 export function RecordCards({
   consultations,
+  columns = measureColumns,
   range,
   editingId,
   onEdit,
@@ -40,7 +51,8 @@ export function RecordCards({
   editAction,
   className,
 }: RecordCardsProps) {
-  const rows = buildRecordRows(consultations);
+  const editable = isEditable({ onEdit, editAction });
+  const rows = buildRecordRows(consultations, columns);
   const visible = range ? rows.slice(range[0], range[1]) : rows;
   const fallbackHeight = latestHeight(consultations);
 
@@ -62,7 +74,7 @@ export function RecordCards({
             <ReadingCard
               row={row}
               action={
-                editAction ? (
+                !editable ? null : editAction ? (
                   editAction(row.consultation)
                 ) : (
                   <EditButton
@@ -80,17 +92,12 @@ export function RecordCards({
 }
 
 function CardHeading({ row }: { row: RecordRow }) {
-  const tag = row.isLatest
-    ? t.consultations.latest
-    : row.isFirst
-      ? t.consultations.first
-      : null;
   return (
     <div className="flex flex-col">
       <h3 className="m-0 text-lg font-bold">
         {formatDate(row.consultation.date)}
       </h3>
-      {tag && <span className="text-sm text-muted-foreground">{tag}</span>}
+      <span className="text-sm text-muted-foreground">{rowTag(row)}</span>
     </div>
   );
 }
@@ -201,13 +208,15 @@ function EditingCard({
 
 /**
  * «Cambio total» card shown on phones above the bottom bar, with the same
- * six figures as the table footer.
+ * figures as the table footer.
  */
 export function TotalChangeCard({
   consultations,
+  columns = measureColumns,
   className,
 }: {
-  consultations: readonly Consultation[];
+  consultations: readonly MeasuredConsultation[];
+  columns?: readonly MeasureColumn[];
   className?: string;
 }) {
   const oldest = consultations[consultations.length - 1];
@@ -234,7 +243,7 @@ export function TotalChangeCard({
         </span>
       </div>
       <dl className="grid grid-cols-3 gap-x-2 gap-y-1.5">
-        {totalChanges(consultations).map(({ column, change }) => (
+        {totalChanges(consultations, columns).map(({ column, change }) => (
           <div key={column.key} className="flex flex-col leading-tight">
             <dt className="text-[13px] text-muted-foreground">
               {columnHeader(column)}
