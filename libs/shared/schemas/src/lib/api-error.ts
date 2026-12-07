@@ -21,6 +21,14 @@ export const apiErrorCodeSchema = z.enum([
   'ALREADY_HAS_ACCESS',
   /** The patient already has a pending portal invitation. */
   'INVITATION_PENDING',
+  /** The invitation link is unknown, cancelled or replaced by a resend. */
+  'INVITATION_INVALID',
+  /** The invitation link is past its seven days. */
+  'INVITATION_EXPIRED',
+  /** The invitation was already accepted. */
+  'INVITATION_USED',
+  /** The account accepting the invitation is not the invited email's. */
+  'INVITATION_EMAIL_MISMATCH',
   /** Rate limited; the `Retry-After` header says when to try again. */
   'TOO_MANY_REQUESTS',
   'INTERNAL_ERROR',

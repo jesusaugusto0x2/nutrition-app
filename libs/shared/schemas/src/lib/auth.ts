@@ -125,7 +125,11 @@ export const passwordSchema = z
 /** Longest name or clinic name accepted at sign-up, after trimming. */
 export const SIGN_UP_NAME_MAX_LENGTH = 100;
 
-const signUpNameSchema = z.string().trim().min(1).max(SIGN_UP_NAME_MAX_LENGTH);
+export const signUpNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SIGN_UP_NAME_MAX_LENGTH);
 
 /** Body of `POST /api/auth/sign-up`. */
 export const signUpSchema = z.object({

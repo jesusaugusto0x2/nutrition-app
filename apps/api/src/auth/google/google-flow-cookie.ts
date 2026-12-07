@@ -41,11 +41,21 @@ export class GoogleFlowCookie {
     };
   }
 
-  set(response: Response, checks: GoogleFlowChecks): void {
-    const value = [checks.state, checks.nonce, checks.codeVerifier].join(
-      SEPARATOR,
-    );
-    response.cookie(this.name, value, {
+  /**
+   * `invitationToken`: the portal invitation the sign-in started from
+   * (#132). It rides in the same cookie, so it has the same lifetime and the
+   * same protection, and it never travels through Google.
+   */
+  set(
+    response: Response,
+    checks: GoogleFlowChecks,
+    invitationToken?: string,
+  ): void {
+    const parts = [checks.state, checks.nonce, checks.codeVerifier];
+    if (invitationToken) {
+      parts.push(invitationToken);
+    }
+    response.cookie(this.name, parts.join(SEPARATOR), {
       ...this.options,
       maxAge: GOOGLE_FLOW_LIFETIME_MS,
     });
@@ -57,6 +67,20 @@ export class GoogleFlowCookie {
 
   /** The checks, or `null` when the cookie is missing, expired or malformed. */
   read(request: Request): GoogleFlowChecks | null {
+    const parts = this.parts(request);
+    if (!parts) {
+      return null;
+    }
+    const [state, nonce, codeVerifier] = parts;
+    return { state, nonce, codeVerifier };
+  }
+
+  /** The invitation the sign-in started from, or `null` for a plain one. */
+  readInvitation(request: Request): string | null {
+    return this.parts(request)?.[3] ?? null;
+  }
+
+  private parts(request: Request): string[] | null {
     const cookies: unknown = request.cookies;
     if (typeof cookies !== 'object' || cookies === null) {
       return null;
@@ -67,12 +91,11 @@ export class GoogleFlowCookie {
     }
     const parts = value.split(SEPARATOR);
     if (
-      parts.length !== 3 ||
+      (parts.length !== 3 && parts.length !== 4) ||
       !parts.every((part) => WELL_FORMED_VALUE.test(part))
     ) {
       return null;
     }
-    const [state, nonce, codeVerifier] = parts;
-    return { state, nonce, codeVerifier };
+    return parts;
   }
 }

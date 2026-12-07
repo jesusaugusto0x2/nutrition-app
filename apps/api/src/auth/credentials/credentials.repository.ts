@@ -153,6 +153,19 @@ export class CredentialsRepository {
     return row;
   }
 
+  /** The user's id, stored email and name, or `undefined`. */
+  async findRecipientById(
+    userId: string,
+    tx?: Transaction,
+  ): Promise<UserRecipientRow | undefined> {
+    const [row] = await (tx ?? this.db)
+      .select(userRecipientColumns)
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    return row;
+  }
+
   /** Holds the user's row until `tx` ends; serializes writes per user. */
   async lockUser(userId: string, tx: Transaction): Promise<void> {
     await tx

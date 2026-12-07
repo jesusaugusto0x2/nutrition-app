@@ -91,6 +91,24 @@ export const VERIFY_EMAIL_RATE_LIMITS = {
 } satisfies AuthRateLimits;
 
 /**
+ * Invitation tokens are 256-bit random values, so guessing is hopeless; the
+ * limit caps the lookups one client can make while the page loads and
+ * reloads.
+ */
+export const PORTAL_INVITATION_LOOKUP_RATE_LIMITS = {
+  [IP_THROTTLER]: { limit: 30, ttl: minutes(15) },
+} satisfies AuthRateLimits;
+
+/**
+ * Accepting may hash a password and send an email: the limit caps that work
+ * per client. There is no email in the body to count by (it comes from the
+ * invitation), and the token can be accepted only once anyway.
+ */
+export const PORTAL_INVITATION_ACCEPT_RATE_LIMITS = {
+  [IP_THROTTLER]: { limit: 10, ttl: minutes(15) },
+} satisfies AuthRateLimits;
+
+/**
  * Limits for an authentication route. Pair it with
  * `@UseGuards(AuthThrottlerGuard, ...)`, listing the throttler guard first
  * so a throttled request never reaches password hashing.

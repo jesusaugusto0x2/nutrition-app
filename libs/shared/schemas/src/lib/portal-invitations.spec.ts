@@ -1,5 +1,7 @@
 import {
+  acceptPortalInvitationWithPasswordSchema,
   createPortalInvitationSchema,
+  portalInvitationLookupSchema,
   portalInvitationSchema,
 } from './portal-invitations.js';
 
@@ -46,5 +48,72 @@ describe('portalInvitationSchema', () => {
 
     expect(parsed).not.toHaveProperty('tokenHash');
     expect(parsed).not.toHaveProperty('clinicId');
+  });
+});
+
+describe('portalInvitationLookupSchema', () => {
+  it('keeps only the preview fields of a pending invitation', () => {
+    const parsed = portalInvitationLookupSchema.parse({
+      state: 'pending',
+      invitation: {
+        inviterName: 'Carmen Rojas',
+        clinicName: 'Nutrición Rojas',
+        patientFirstName: 'Laura',
+        inviteeType: 'self',
+        invitedEmail: 'laura@example.com',
+        expiresAt: '2026-12-08T10:00:00.000Z',
+        tokenHash: 'secret-hash',
+        patientId: '00000000-0000-4000-8000-000000000003',
+        hasAccount: true,
+      },
+    });
+
+    expect(parsed).toEqual({
+      state: 'pending',
+      invitation: {
+        inviterName: 'Carmen Rojas',
+        clinicName: 'Nutrición Rojas',
+        patientFirstName: 'Laura',
+        inviteeType: 'self',
+        invitedEmail: 'laura@example.com',
+        expiresAt: '2026-12-08T10:00:00.000Z',
+      },
+    });
+  });
+
+  it('carries no invitation for a closed link', () => {
+    expect(
+      portalInvitationLookupSchema.parse({
+        state: 'expired',
+        invitation: null,
+      }),
+    ).toEqual({ state: 'expired', invitation: null });
+  });
+
+  it('rejects an unknown state', () => {
+    expect(
+      portalInvitationLookupSchema.safeParse({ state: 'cancelled' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('acceptPortalInvitationWithPasswordSchema', () => {
+  it('requires a password of at least 15 characters', () => {
+    expect(
+      acceptPortalInvitationWithPasswordSchema.safeParse({
+        name: 'Laura',
+        password: 'short-pass',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('trims the name and ignores an email from the client', () => {
+    expect(
+      acceptPortalInvitationWithPasswordSchema.parse({
+        name: '  Laura Méndez ',
+        password: 'a long enough passphrase',
+        email: 'other@example.com',
+      }),
+    ).toEqual({ name: 'Laura Méndez', password: 'a long enough passphrase' });
   });
 });

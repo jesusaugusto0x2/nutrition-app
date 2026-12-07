@@ -36,6 +36,6 @@ import { PortalService } from './portal.service';
     PortalInvitationsService,
     { provide: CLOCK, useValue: systemClock },
   ],
-  exports: [PatientAccessService],
+  exports: [PatientAccessService, PortalInvitationsService],
 })
 export class PortalModule {}
