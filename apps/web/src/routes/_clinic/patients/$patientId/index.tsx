@@ -9,6 +9,15 @@ import {
 
 export const Route = createFileRoute('/_clinic/patients/$patientId/')({
   loader: async ({ context, params }) => {
+    // Started, not awaited: the portal access card shows its own loading and
+    // error states, so it must neither take the summary down nor hold it up
+    // (a failing request is retried for ~3 s before giving up).
+    void context.queryClient.prefetchQuery(
+      portalAccessQueryOptions(params.patientId),
+    );
+    void context.queryClient.prefetchQuery(
+      portalInvitationQueryOptions(params.patientId),
+    );
     // The parent layout already validated the patient and preloaded the
     // detail; here we only add what Resumen renders.
     await Promise.all([
@@ -17,14 +26,6 @@ export const Route = createFileRoute('/_clinic/patients/$patientId/')({
       ),
       context.queryClient.ensureQueryData(
         nutritionHistoryQueryOptions(params.patientId),
-      ),
-      // Prefetch, not ensure: the portal access card handles its own
-      // failure and must not take the whole summary down with it.
-      context.queryClient.prefetchQuery(
-        portalAccessQueryOptions(params.patientId),
-      ),
-      context.queryClient.prefetchQuery(
-        portalInvitationQueryOptions(params.patientId),
       ),
     ]);
   },

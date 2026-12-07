@@ -77,6 +77,11 @@ function renderApp(
     'fetch',
     vi.fn((url: string) => {
       if (url === '/api/auth/me') return Promise.resolve(json(200, me));
+      // The login page reads it after signing out; the catch-all below would
+      // answer a list, fail validation and be retried for ~3 s.
+      if (url === '/api/auth/config') {
+        return Promise.resolve(json(200, { emailAuthEnabled: true }));
+      }
       if (url === '/api/portal/me') {
         return Promise.resolve(json(200, { profiles: [portalProfile] }));
       }

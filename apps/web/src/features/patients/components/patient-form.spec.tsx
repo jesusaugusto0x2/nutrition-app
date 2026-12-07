@@ -56,6 +56,10 @@ function stubPatientsApi({
         return json(200, []);
       if (path === `/api/clinic/patients/${patient.id}/history`)
         return json(200, { history: null });
+      if (path === `/api/clinic/patients/${patient.id}/portal-access`)
+        return json(200, []);
+      if (path === `/api/clinic/patients/${patient.id}/portal-invitations`)
+        return json(200, { invitation: null });
       return null;
     })();
     return respond
@@ -135,9 +139,7 @@ describe('PatientForm', () => {
         address: null,
       },
     ]);
-    // The whole flow through the profile takes ~3.3 s locally, close to the
-    // 5 s default; slower CI runners went past it (seen on PR #138).
-  }, 15_000);
+  });
 
   it('shows Spanish errors and posts nothing when the form is empty', async () => {
     const fetchMock = stubPatientsApi();

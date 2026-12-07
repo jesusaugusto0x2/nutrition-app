@@ -96,6 +96,10 @@ function stubConsultationsApi({
         return json(200, currentList);
       if (path === `/api/clinic/patients/${patient.id}/history`)
         return json(200, { history: null });
+      if (path === `/api/clinic/patients/${patient.id}/portal-access`)
+        return json(200, []);
+      if (path === `/api/clinic/patients/${patient.id}/portal-invitations`)
+        return json(200, { invitation: null });
       if (path === consultationsPath && method === 'POST') {
         if (post) return post();
         const created = {
@@ -206,9 +210,7 @@ describe('ConsultationForm', () => {
       .closest('section') as HTMLElement;
     const items = within(section).getAllByRole('listitem');
     expect(items[0]).toHaveTextContent(formatDate(todayIsoDate()));
-    // The whole flow through the profile takes ~3.3 s locally, close to the
-    // 5 s default; slower CI runners went past it (seen on PR #138).
-  }, 15_000);
+  });
 
   it('resets the date to today with the shortcut', async () => {
     stubConsultationsApi();
