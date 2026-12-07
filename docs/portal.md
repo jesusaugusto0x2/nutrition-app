@@ -271,17 +271,13 @@ contract; do not weaken them:
 | `/portal/cuenta`   | Name and email (read-only), «Cómo entras», «Tus perfiles» with «Viendo ahora», «Tu nutricionista» per profile, sign-out       |
 
 - **The active profile is `?patient=<patientId>`** on every portal route.
-  `_portal` validates it as an id (`validatePortalSearch`), and
-  `resolveActiveProfile` picks it only when it is one of the profiles of
-  `GET /api/portal/me`; otherwise (absent, malformed, someone else's) the
-  screens show the first profile, the oldest grant. An id that is not the
-  caller's is therefore never requested. The sidebar and bottom-bar links
-  keep the param (`keepSearch`), so moving between screens keeps the profile.
-- **Seam for #96.** `usePortalProfiles()` (`features/portal`) returns
-  `{ profiles, active }`: the switcher only has to write `?patient=`, the
-  clinic block (desktop) and the profile chip (phones) are where it opens,
-  and `active === null` renders a placeholder that «Sin acceso» replaces.
-  There is no switcher, chooser or «Mi portal» entry yet.
+  `_portal` validates it as an id (`validatePortalSearch`) and its guard
+  makes it explicit, or sends the account to the chooser (see «Profiles and
+  «Sin acceso» (#96)»). An id that is not the caller's is never requested.
+  The sidebar and bottom-bar links keep the param (`keepSearch`), so moving
+  between screens keeps the profile.
+- **`usePortalProfiles()`** (`features/portal`) returns `{ profiles, active }`
+  for the screens; `active === null` (no profile left) renders «Sin acceso».
 - **Loaders only fill the query cache**: `_portal` caches the profiles,
   inicio and progreso call `prefetchActiveProgress` (profiles, then the
   progress of the resolved profile); none returns data. Screens read with
@@ -321,6 +317,61 @@ contract; do not weaken them:
 - **Differences from the boards.** The records keep the staff table's
   column order and row tags («Última consulta», «Primera consulta»; no
   «Consulta N de M»), so both apps read the same.
+
+## Profiles and «Sin acceso» (#96)
+
+**Status: implemented.** One account, several profiles (D10): one per active
+grant, across clinics — self in clinic A, self in clinic B, guardian of a
+child. Design: `Perfiles-elegir-*`, `Perfiles-cambiar-*`,
+`Perfiles-otro-consultorio-*`, `Perfiles-uno-solo-*`, `Sin-acceso-*`,
+`Menu-cuenta-mi-portal-*`.
+
+| Route            | Shows                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `/portal/elegir` | «¿A quién quieres ver?»: every profile as a card; each opens its «Inicio». No shell     |
+| `/sin-acceso`    | «Por ahora no tienes perfiles en el portal», what to do (ask the clinic), sign-out only |
+
+- **Which profile opens** (`selectProfile`, `features/portal/profile-selection.ts`),
+  decided in the `_portal` guard before any screen loads:
+  1. the requested `?patient=` when it is one of the caller's profiles;
+  2. with a single profile, that one (a tampered id included): no chooser,
+     no «Cambiar»;
+  3. with several and nothing requested, the profile used last on this
+     device;
+  4. otherwise the chooser — the first visit, a remembered profile that is no
+     longer granted, or a tampered/revoked id. A wrong id never lands
+     silently on another record.
+
+  The guard then redirects (`replace`) to the same screen with `?patient=`
+  explicit, so every portal URL names its profile and Back/Forward move
+  between profiles.
+
+- **Last used profile:** `localStorage` key `nutri.portal.lastProfile`, the
+  patient id only (never names or clinical data). An id not in the profile
+  list is ignored. Written by the `_portal` layout when a profile is on
+  screen, removed by `clearSessionData` (sign-out, expired session), so the
+  next account on the device starts clean.
+- **«Cambiar»** appears only with more than one profile: under the clinic
+  block on desktop (`ActiveProfileRow`, Base UI popover) and in the profile
+  chip on phones (`ProfileChip`, Base UI dialog as a bottom sheet). Each
+  entry (`ProfileOption`) links to the **current screen** with the other
+  `?patient=`; the router marks the active one `aria-current="page"`. The
+  clinic block and the chip follow the active profile.
+- **«Sin acceso»:** `homePath` returns `/sin-acceso` for a user with no
+  membership, no active grant and `portalAccessEnded` (#94), instead of
+  `/onboarding`. Its guard (`requireEndedPortalAccess`) lets only those users
+  in; `/onboarding` sends them there. The `_portal` layout shows the same
+  screen if the profile list comes back empty after the guard. It says
+  nothing about which grant ended or why.
+- **«Mi portal»** in the staff app: `SidebarAccount` and `BottomNavAccount`
+  of `_clinic` take `portalLink`, and `AccountPanel` shows «Mi portal · Tu
+  progreso como paciente» (a link to `/portal`) only when `/api/auth/me`
+  lists portal profiles. The portal's own account panel never shows it.
+- **Seed:** `portal@example.com` (password `nutri-dev-password`) is guardian
+  of Valentina Rodríguez in «Consultorio Nutrición Integral» and a patient
+  herself in «Centro Equilibrio» (a second clinic with no staff), so
+  `pnpm db:seed` gives two profiles: the chooser on first sign-in, then
+  «Cambiar».
 
 ## FAQ
 
