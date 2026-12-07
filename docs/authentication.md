@@ -11,15 +11,16 @@ lifetimes, rate limits, email provider) are final and written below.
 
 ## At a glance
 
-| Flow                 | API (`/api/auth/...`)                           | Web page                              | Section                                                                              |
-| -------------------- | ----------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| Sign-up              | `POST sign-up` → 202                            | `/sign-up`                            | [Sign-up](#sign-up-16)                                                               |
-| Email verification   | `POST verify-email`, `POST resend-verification` | `/verify-email` (emailed link)        | [Email verification](#email-verification-17)                                         |
-| Sign-in and sign-out | `POST sign-in`, `POST sign-out`                 | `/login`, account menu                | [Sign-in](#email-and-password-sign-in-11)                                            |
-| Password reset       | `POST forgot-password`, `POST reset-password`   | `/forgot-password`, `/reset-password` | [Password reset](#password-reset-18)                                                 |
-| Google               | `GET google` → Google → `GET google/callback`   | «Continuar con Google»                | [Google](#google-openid-connect-19)                                                  |
-| First clinic         | `POST onboarding`                               | `/onboarding`                         | [First clinic of a Google user](#first-clinic-of-a-google-user-19)                   |
-| Who is signed in     | `GET me`                                        | every guard (`meQueryOptions`)        | [Current user](#current-user-14), [Web app](#web-app-auth-state-and-route-guards-21) |
+| Flow                 | API (`/api/auth/...`)                                                                                     | Web page                              | Section                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
+| Sign-up              | `POST sign-up` → 202                                                                                      | `/sign-up`                            | [Sign-up](#sign-up-16)                                                               |
+| Email verification   | `POST verify-email`, `POST resend-verification`                                                           | `/verify-email` (emailed link)        | [Email verification](#email-verification-17)                                         |
+| Sign-in and sign-out | `POST sign-in`, `POST sign-out`                                                                           | `/login`, account menu                | [Sign-in](#email-and-password-sign-in-11)                                            |
+| Password reset       | `POST forgot-password`, `POST reset-password`                                                             | `/forgot-password`, `/reset-password` | [Password reset](#password-reset-18)                                                 |
+| Google               | `GET google` → Google → `GET google/callback`                                                             | «Continuar con Google»                | [Google](#google-openid-connect-19)                                                  |
+| First clinic         | `POST onboarding`                                                                                         | `/onboarding`                         | [First clinic of a Google user](#first-clinic-of-a-google-user-19)                   |
+| Who is signed in     | `GET me`                                                                                                  | every guard (`meQueryOptions`)        | [Current user](#current-user-14), [Web app](#web-app-auth-state-and-route-guards-21) |
+| Portal invitation    | `GET portal-invitations/:token`, `POST …/accept-with-password`, `POST …/accept`, `GET google?invitation=` | `/invitacion/$token` (#93)            | [docs/portal.md](portal.md#accepting-an-invitation-132)                              |
 
 Every route needs a session unless its handler is `@Public()`; every write
 passes `CsrfGuard`; the public auth routes are rate limited. Code lives in
@@ -399,6 +400,19 @@ change — no rebuild, no code.
   (`users.email`, `auth_accounts`), which rolls back and redirects to the login
   page; the second attempt then succeeds. `link` never uses `ON CONFLICT`, so an
   identity can never be attached to the wrong user quietly.
+- **Started from a portal invitation (#132):** `GET
+/api/auth/google?invitation=<token>` stores the token as a fourth part of
+  the same flow cookie (same lifetime and attributes; it never travels to
+  Google). A malformed token fails before Google. On the callback,
+  `GoogleAuthService.finishInvitation` runs one transaction: claim the
+  invitation (locked, must be pending), require Google's email to be the
+  invited one (before touching any account), resolve the account with the
+  rules below, then grant and mark the invitation accepted. Success lands on
+  `/portal/inicio?patient=<id>` with a new session; a closed link redirects
+  to `/invitacion/<token>` (the page shows its state), another Google email to
+  `/invitacion/<token>?error=google-email`, anything else to
+  `/invitacion/<token>?error=google`. Nothing changes on any failure. See
+  [docs/portal.md](portal.md#accepting-an-invitation-132).
 - Google routes answer 404 when `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are
   not set, which is allowed only outside production. One without the other fails
   on startup. A rate-limited request (20 per IP per 15 minutes, per route) gets
@@ -456,8 +470,11 @@ them. Each one only reads what the one before it set:
   otherwise, and `@Public()` goes on each handler, never on a controller, so
   a new route in `AuthController` is protected too. Public today: health,
   sign-up, sign-in, sign-out (it answers 204 either way), verify email and
-  resend verification, forgot and reset password, and both Google routes.
-  `me` and `onboarding` need a session.
+  resend verification, forgot and reset password, both Google routes, and
+  the portal invitation lookup and password acceptance (#132: the invitee
+  opens the link before signing in, often before having an account; the
+  link's token is the credential). `me`, `onboarding` and accepting an
+  invitation while signed in need a session.
 - **Handlers read the result** with `@CurrentUser()`, `@CurrentClinic()` and
   `@PortalPatientIds()`. The clinic never comes from the client.
 - **A route marked both `@Public()` and `@ClinicAccess()` or `@PortalAccess()`
@@ -816,7 +833,10 @@ stays disabled: the SPA and the API share one origin.
   sends an email, so the per-email limit stops anyone flooding an inbox with
   notices from many IPs); forgot password 10 per IP and 3 per email; reset
   password 10 per IP; resend verification 10 per IP and 3 per email; verify
-  email 10 per IP; Google start and callback 20 per IP each.
+  email 10 per IP; Google start and callback 20 per IP each; portal
+  invitation lookup 30 per IP; accepting an invitation (with a password or
+  signed in) 10 per IP. The invitation routes have no `email` counter: the
+  email comes from the invitation, not the body.
 - **Throttle, never lock accounts:** a lockout lets an attacker block a real
   user. A blocked client waits until its window ends; the account itself is
   never disabled.
