@@ -1,4 +1,4 @@
-import type { AuthMe, Home, PatientListItem } from '@nutri/schemas';
+import type { AuthMe, Home, PatientListItem, PortalMe } from '@nutri/schemas';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -37,6 +37,20 @@ const patient: PatientListItem = {
   lastConsultation: null,
   currentWeight: null,
   trendWeightKg: null,
+};
+
+const portalMe: PortalMe = {
+  profiles: [
+    {
+      patientId: patientAccess.patientId,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      birthDate: '1990-05-10',
+      relationship: 'self',
+      clinicName: 'Consultorio',
+      invitedByName: 'Laura Rojas',
+    },
+  ],
 };
 
 const home: Home = {
@@ -100,6 +114,14 @@ function stubApi(me: AuthMe | null, patientsStatus = 200) {
     if (input === '/api/clinic/home') {
       return Promise.resolve(json(200, home));
     }
+    if (input === '/api/portal/me') {
+      return Promise.resolve(json(200, portalMe));
+    }
+    if (input === `/api/portal/patients/${patientAccess.patientId}/progress`) {
+      return Promise.resolve(
+        json(200, { patientId: patientAccess.patientId, consultations: [] }),
+      );
+    }
     return Promise.resolve(json(patientsStatus, [patient]));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -152,18 +174,19 @@ describe('auth routing', () => {
     ['staff', staff, '/patients', '/patients'],
     ['staff', staff, '/portal', '/inicio'],
     ['staff', staff, '/onboarding', '/inicio'],
-    ['portal', portalUser, '/', '/portal'],
-    ['portal', portalUser, '/login', '/portal'],
-    ['portal', portalUser, '/patients', '/portal'],
-    ['portal', portalUser, '/portal', '/portal'],
-    ['portal', portalUser, '/onboarding', '/portal'],
+    // The portal's home path, /portal, opens «Inicio».
+    ['portal', portalUser, '/', '/portal/inicio'],
+    ['portal', portalUser, '/login', '/portal/inicio'],
+    ['portal', portalUser, '/patients', '/portal/inicio'],
+    ['portal', portalUser, '/portal', '/portal/inicio'],
+    ['portal', portalUser, '/onboarding', '/portal/inicio'],
     ['neither', noAccount, '/', '/onboarding'],
     ['neither', noAccount, '/login', '/onboarding'],
     ['neither', noAccount, '/patients', '/onboarding'],
     ['neither', noAccount, '/portal', '/onboarding'],
     ['neither', noAccount, '/onboarding', '/onboarding'],
     ['staff with portal access', staffAndPortal, '/', '/inicio'],
-    ['staff with portal access', staffAndPortal, '/portal', '/portal'],
+    ['staff with portal access', staffAndPortal, '/portal', '/portal/inicio'],
   ])('routes a user who is %s: %#', async (_kind, me, path, target) => {
     stubApi(me);
 

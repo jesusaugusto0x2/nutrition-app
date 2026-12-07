@@ -1,4 +1,5 @@
 import type { Consultation } from '@nutri/schemas';
+import { heightColumn, measureColumns } from './measurements';
 import { buildRecordRows, totalChanges } from './records';
 
 function consultation(
@@ -46,6 +47,16 @@ describe('buildRecordRows', () => {
     ]);
   });
 
+  it('numbers consultations from the oldest, out of the total', () => {
+    const rows = buildRecordRows(consultations);
+
+    expect(rows.map((row) => [row.number, row.total])).toEqual([
+      [3, 3],
+      [2, 3],
+      [1, 3],
+    ]);
+  });
+
   it('compares each value with the consultation before it', () => {
     const rows = buildRecordRows(consultations);
 
@@ -68,6 +79,26 @@ describe('buildRecordRows', () => {
 
     expect(cell(rows, 0, 'bmi')?.value).toBe(25.5);
   });
+
+  it('builds only the columns it is given', () => {
+    const rows = buildRecordRows(consultations, [
+      heightColumn,
+      ...measureColumns,
+    ]);
+
+    expect(rows[0].cells.map((c) => c.column.key)).toEqual([
+      'heightM',
+      'weightKg',
+      'bmi',
+      'armCm',
+      'waistCm',
+      'legCm',
+      'hipCm',
+    ]);
+    // Height is read as recorded: no fallback to another consultation.
+    expect(cell(rows, 0, 'heightM')?.value).toBeNull();
+    expect(cell(rows, 2, 'heightM')?.value).toBe(1.62);
+  });
 });
 
 describe('totalChanges', () => {
@@ -79,5 +110,16 @@ describe('totalChanges', () => {
     expect(of('weightKg')).toBeCloseTo(-5.5);
     expect(of('waistCm')).toBe(-7);
     expect(of('armCm')).toBeNull();
+  });
+
+  it('totals the height of a growing patient', () => {
+    const growing = [
+      consultation('2026-06-02', { heightM: 1.34 }),
+      consultation('2026-03-10', { heightM: 1.3 }),
+    ];
+
+    const [height] = totalChanges(growing, [heightColumn]);
+
+    expect(height.change).toBeCloseTo(0.04);
   });
 });

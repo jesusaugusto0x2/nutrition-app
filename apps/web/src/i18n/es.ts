@@ -220,6 +220,8 @@ export const es = {
     initial: 'inicial',
     latest: 'Última consulta',
     first: 'Primera consulta',
+    numberOf: (number: number, total: number) =>
+      `Consulta ${number} de ${total}`,
     totalChange: 'Cambio total',
     totalRange: (from: string, to: string) => `del ${from} al ${to}`,
     edit: 'Editar',
@@ -613,9 +615,108 @@ export const es = {
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Inténtalo de nuevo.',
   },
+  /*
+   * Patient portal (#95). It speaks «tú» to the patient; a guardian reads
+   * about the child in the third person («Progreso de Sofía»).
+   */
   portal: {
     title: 'Portal del paciente',
-    comingSoon: 'El portal para pacientes estará disponible próximamente.',
+    nav: {
+      home: 'Inicio',
+      progress: 'Progreso',
+      account: 'Mi cuenta',
+    },
+    /** Shown while /api/portal/me lists no profile (#96 adds «Sin acceso»). */
+    noProfiles: 'No tienes perfiles activos en el portal.',
+    readOnly: 'solo para ver',
+    footer: {
+      self: 'Estos datos los registra tu nutricionista en cada consulta. Si algo no cuadra, coméntaselo en tu próxima cita.',
+      guardian:
+        'Estos datos los registra su nutricionista en cada consulta. Si algo no cuadra, coméntaselo en la próxima cita.',
+    },
+    profile: {
+      /** Accessible name of the active-profile block. */
+      label: 'Perfil activo',
+      /** Fallback when the inviter's account no longer exists. */
+      unknownInviter: 'Tu consultorio',
+    },
+    home: {
+      greeting: (firstName: string) => `Hola, ${firstName}`,
+      selfIntro: (clinic: string) => `Tu progreso en ${clinic}`,
+      guardianIntro: (patient: string, clinic: string) =>
+        `Estás viendo a ${patient} en ${clinic}`,
+      currentWeight: 'Peso actual',
+      consultationOf: (date: string) => `Consulta del ${date}`,
+      totalChange: 'Cambio total',
+      /** «Bajaste 5,5 kg desde el 10/03/2026». */
+      changeSince: (change: string, date: string) =>
+        `${change} desde el ${date}`,
+      changeSelf: {
+        down: (amount: string) => `Bajaste ${amount}`,
+        up: (amount: string) => `Subiste ${amount}`,
+        none: 'Sin cambio',
+      },
+      changeGuardian: {
+        down: (amount: string) => `Bajó ${amount}`,
+        up: (amount: string) => `Subió ${amount}`,
+        none: 'Sin cambio',
+      },
+      noChangeYet: 'Hace falta una consulta más para ver el cambio.',
+      bmi: 'IMC',
+      noBmi: 'Falta la talla para calcularlo.',
+      lastConsultation: 'Última consulta',
+      daysAgo: (days: number) =>
+        days === 0 ? 'hoy' : days === 1 ? 'hace 1 día' : `hace ${days} días`,
+      consultations: (count: number) =>
+        count === 1 ? '1 consulta' : `${count} consultas`,
+      weightEvolution: 'Evolución del peso',
+      viewProgressSelf: 'Ver todo mi progreso',
+      viewProgressGuardian: (name: string) => `Ver todo el progreso de ${name}`,
+      emptySelf:
+        'Aún no hay consultas registradas. Tu nutricionista las anotará en tu próxima cita.',
+      emptyGuardian: (name: string) =>
+        `Aún no hay consultas de ${name}. Su nutricionista las anotará en la próxima cita.`,
+    },
+    progress: {
+      titleSelf: 'Mi progreso',
+      titleGuardian: (name: string) => `Progreso de ${name}`,
+      /** «talla 1,62 m» in the subtitle. */
+      height: (height: string) => `talla ${height}`,
+      weightEvolution: 'Evolución del peso',
+      evolution: 'Evolución',
+      metricPicker: 'Medida de la gráfica',
+      consultations: 'Consultas',
+      recordsHint:
+        'La más reciente primero · debajo de cada valor, el cambio frente a la consulta anterior',
+      noMetricRecords: (metric: string) =>
+        `Aún no hay registros de ${metric.toLowerCase()} en las consultas.`,
+    },
+    account: {
+      title: 'Mi cuenta',
+      yourData: 'Tus datos',
+      name: 'Nombre',
+      email: 'Email',
+      correctHint: 'Para corregir un dato, pídeselo a tu nutricionista.',
+      signIn: 'Cómo entras',
+      google: 'Entras con Google',
+      googleHint: (email: string) =>
+        `Usas la cuenta de Google de ${email}. No necesitas contraseña.`,
+      password: 'Entras con email y contraseña',
+      passwordHint:
+        'Si la olvidas, usa «¿Olvidaste tu contraseña?» al iniciar sesión.',
+      profiles: 'Tus perfiles',
+      profilesHint:
+        'Cada perfil es una ficha en un consultorio. Los datos de un perfil nunca se mezclan con los de otro.',
+      self: 'Tú',
+      guardianOf: (name: string, age: number) =>
+        `Representante de ${name}, ${age === 1 ? '1 año' : `${age} años`}`,
+      viewingNow: 'Viendo ahora',
+      nutritionist: 'Tu nutricionista',
+      nutritionistHint: 'Por perfil: quien te envió cada invitación.',
+      invitedToSee: (who: string) => `Te invitó a ver: ${who}`,
+      /** The patient in «Te invitó a ver: Laura (tú)». */
+      selfWho: (firstName: string) => `${firstName} (tú)`,
+    },
   },
 };
 

@@ -334,6 +334,21 @@ function StatSection() {
           context={samples.waistContext}
         />
       </div>
+      <div className="grid max-w-sm grid-cols-2 gap-3">
+        <StatCard
+          dense
+          label={samples.currentWeight}
+          value={formatQuantityWithUnit(66.9, 'weight')}
+          context={samples.currentContext}
+        />
+        <StatCard
+          dense
+          variant="down"
+          label={samples.totalLost}
+          value={formatQuantityChange(-5.5, 'weight')}
+          context={samples.totalLostContext}
+        />
+      </div>
     </CatalogSection>
   );
 }

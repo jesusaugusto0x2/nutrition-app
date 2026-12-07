@@ -16,6 +16,7 @@ import { consultationsQueryOptions } from '../api';
 import {
   columnHeader,
   type MeasureColumn,
+  type MeasuredConsultation,
   measureColumns,
   type MeasureKey,
 } from '../measurements';
@@ -85,7 +86,7 @@ export function MeasurementsTab({ patientId }: { patientId: string }) {
   const selected =
     chartedColumns.find((column) => column.key === metric) ?? weightColumn;
 
-  const editAction = (consultation: Consultation) => (
+  const editAction = (consultation: MeasuredConsultation) => (
     <Link
       to="/patients/$patientId/consultas/$consultationId/editar"
       params={{ patientId, consultationId: consultation.id }}

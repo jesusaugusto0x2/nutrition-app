@@ -15,6 +15,7 @@ export const catalog = {
     data: 'Datos y contenido',
     navigation: 'Navegación',
     messages: 'Mensajes y plantillas',
+    portal: 'Portal del paciente (#95)',
   },
   components: {
     button: '7 · Botón',
@@ -60,6 +61,19 @@ export const catalog = {
     comingSoonCard: '35 · Tarjeta Próximamente',
     saveBar: '36 · Barra de guardado (móvil)',
     confirmDialog: 'Diálogo de confirmación (sin número en la especificación)',
+    portalProfile: 'Portal · Perfil activo y consultorio',
+    portalNotes: 'Portal · Notas de solo lectura',
+    portalRecords: 'Portal · Registros de solo lectura',
+    portalAccount: 'Portal · Mi cuenta',
+  },
+  /** Row labels of the portal sections (#95). */
+  portal: {
+    desktop: 'Escritorio (menú lateral)',
+    phone: 'Móvil (arriba del contenido)',
+    self: 'Paciente',
+    guardian: 'Representante',
+    minor: 'Menor de edad: con talla',
+    adult: 'Adulto',
   },
   labels: {
     variants: 'Variantes',

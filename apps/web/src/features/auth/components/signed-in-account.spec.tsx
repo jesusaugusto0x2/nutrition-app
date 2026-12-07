@@ -55,6 +55,16 @@ const patient: PatientListItem = {
   trendWeightKg: null,
 };
 
+const portalProfile = {
+  patientId: '00000000-0000-4000-8000-000000000003',
+  firstName: 'Carmen',
+  lastName: 'Rojas',
+  birthDate: '1990-05-10',
+  relationship: 'self',
+  clinicName: 'Nutrición Rojas',
+  invitedByName: 'Laura Rojas',
+};
+
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status });
 }
@@ -67,6 +77,14 @@ function renderApp(
     'fetch',
     vi.fn((url: string) => {
       if (url === '/api/auth/me') return Promise.resolve(json(200, me));
+      if (url === '/api/portal/me') {
+        return Promise.resolve(json(200, { profiles: [portalProfile] }));
+      }
+      if (url === `/api/portal/patients/${portalProfile.patientId}/progress`) {
+        return Promise.resolve(
+          json(200, { patientId: portalProfile.patientId, consultations: [] }),
+        );
+      }
       if (url === '/api/auth/sign-out') {
         return Promise.resolve(
           signOutStatus === 204
@@ -176,13 +194,14 @@ describe('signed-in account', () => {
     expect(queryClient.getQueryData(authKeys.me)).toEqual(staff);
   });
 
-  it('signs out from the portal header', async () => {
+  it('signs out from the foot of the portal sidebar', async () => {
     const { queryClient, router } = renderApp('/portal', { me: portalUser });
+    const { sidebar } = await navigations();
 
-    await click(await screen.findByRole('button', { name: t.account.menu }));
-    const menu = await screen.findByRole('dialog', { name: t.account.menu });
-    expect(within(menu).getByText(user.name)).toBeInTheDocument();
-    await click(within(menu).getByRole('button', { name: t.account.signOut }));
+    expect(await within(sidebar).findByText(user.name)).toBeInTheDocument();
+    await click(
+      within(sidebar).getByRole('button', { name: t.account.signOut }),
+    );
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login');

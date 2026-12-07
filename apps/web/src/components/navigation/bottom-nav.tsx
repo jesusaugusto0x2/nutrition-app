@@ -21,11 +21,14 @@ export const bottomNavItemClass = cn(
 export function BottomNav({
   items = bottomNavItems,
   activeKey,
+  keepSearch,
   account,
   className,
 }: {
   items?: readonly NavItem[];
   activeKey?: NavKey;
+  /** Links carry the current search params (the portal's profile). */
+  keepSearch?: boolean;
   account?: ReactNode;
   className?: string;
 }) {
@@ -46,6 +49,7 @@ export function BottomNav({
             <NavLink
               item={item}
               activeKey={activeKey}
+              keepSearch={keepSearch}
               className={bottomNavItemClass}
             >
               <item.icon aria-hidden className="size-6" />

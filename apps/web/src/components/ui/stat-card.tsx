@@ -12,6 +12,11 @@ interface StatCardProps {
    * `mini`: soft cell for the change of one measurement.
    */
   variant?: 'normal' | 'down' | 'up' | 'mini';
+  /**
+   * Tighter padding and value below `sm`, for two cards per row on a phone.
+   * Ignored by `mini`.
+   */
+  dense?: boolean;
   className?: string;
 }
 
@@ -28,13 +33,21 @@ export function StatCard({
   value,
   context,
   variant = 'normal',
+  dense = false,
   className,
 }: StatCardProps) {
   const highlighted = variant === 'down' || variant === 'up';
+  const compact = dense && variant !== 'mini';
+  const icon = compact ? 'size-5 sm:size-7' : 'size-7';
 
   return (
     <div
-      className={cn('flex flex-col gap-0.5', containers[variant], className)}
+      className={cn(
+        'flex flex-col gap-0.5',
+        containers[variant],
+        compact && 'px-4 py-4 sm:px-6 sm:py-5.5',
+        className,
+      )}
     >
       <span className={cn(highlighted ? 'font-bold' : 'text-muted-foreground')}>
         {label}
@@ -42,11 +55,15 @@ export function StatCard({
       <span
         className={cn(
           'flex items-center gap-2 font-bold',
-          variant === 'mini' ? 'text-2xl' : 'text-value md:text-value-lg',
+          variant === 'mini'
+            ? 'text-2xl'
+            : compact
+              ? 'text-xl sm:text-value md:text-value-lg'
+              : 'text-value md:text-value-lg',
         )}
       >
-        {variant === 'down' && <ArrowDownIcon aria-hidden className="size-7" />}
-        {variant === 'up' && <ArrowUpIcon aria-hidden className="size-7" />}
+        {variant === 'down' && <ArrowDownIcon aria-hidden className={icon} />}
+        {variant === 'up' && <ArrowUpIcon aria-hidden className={icon} />}
         {value}
       </span>
       {context && (

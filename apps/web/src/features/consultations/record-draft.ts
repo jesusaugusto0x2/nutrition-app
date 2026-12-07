@@ -22,7 +22,12 @@ export interface RecordValues {
 }
 
 /** Draft pre-filled with a record, formatted as the user reads it. */
-export function draftFrom(consultation: Consultation): RecordDraft {
+export function draftFrom(
+  consultation: Pick<
+    Consultation,
+    'date' | 'weightKg' | 'armCm' | 'waistCm' | 'legCm' | 'hipCm'
+  >,
+): RecordDraft {
   const length = (value: number | null) =>
     value === null ? '' : formatQuantity(value, 'length');
   return {
