@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthPatientAccess, PortalProfile } from '@nutri/schemas';
-import { and, asc, eq, inArray, isNull, lt, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Database } from '../../database/client';
 import { DATABASE } from '../../database/database.tokens';
@@ -12,6 +12,14 @@ export interface PortalGrant {
   accessId: string;
   patientId: string;
   clinicId: string;
+}
+
+/** A grant created by accepting an invitation. */
+export interface NewGrant {
+  userId: string;
+  patientId: string;
+  relationship: 'self' | 'guardian';
+  invitedByUserId: string;
 }
 
 /** An active grant as the clinic lists it on the patient's profile. */
@@ -71,6 +79,29 @@ export class PatientAccessRepository {
       .innerJoin(patients, eq(patients.id, patientAccess.patientId))
       .where(and(eq(patientAccess.userId, userId), isActive))
       .orderBy(asc(patientAccess.createdAt), asc(patientAccess.id));
+  }
+
+  /**
+   * Grants the user access to the patient, from an accepted invitation. The
+   * pair (user, patient) is unique, so a revoked grant is reactivated (its
+   * «Activo desde» restarts now) instead of inserting a second row, and an
+   * active grant is left as it is.
+   */
+  async grant(grant: NewGrant, now: Date, tx: Transaction): Promise<void> {
+    await tx
+      .insert(patientAccess)
+      .values({ ...grant, createdAt: now })
+      .onConflictDoUpdate({
+        target: [patientAccess.userId, patientAccess.patientId],
+        set: {
+          relationship: grant.relationship,
+          invitedByUserId: grant.invitedByUserId,
+          revokedAt: null,
+          lastAccessedAt: null,
+          createdAt: now,
+        },
+        setWhere: isNotNull(patientAccess.revokedAt),
+      });
   }
 
   /** Whether the user ever had a grant, active or not. */

@@ -16,6 +16,7 @@ import { ClinicsService } from '../clinics/clinics.service';
 import { PatientsService } from '../patients/patients.service';
 import { toPortalAccess } from './portal.mapper';
 import {
+  type NewGrant,
   PatientAccessRepository,
   type PortalGrant,
 } from './patient-access.repository';
@@ -61,6 +62,14 @@ export class PatientAccessService {
   /** The user's portal profiles: one per active grant, oldest first. */
   listProfiles(userId: string): Promise<PortalProfile[]> {
     return this.patientAccessRepository.findProfilesByUser(userId);
+  }
+
+  /**
+   * Grants access from an accepted invitation, inside the acceptance
+   * transaction. Reactivates a revoked grant; leaves an active one as is.
+   */
+  grant(grant: NewGrant, now: Date, tx: Transaction): Promise<void> {
+    return this.patientAccessRepository.grant(grant, now, tx);
   }
 
   /** Records that the grantee opened the profile («último ingreso»). */

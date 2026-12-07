@@ -12,9 +12,23 @@ import { TransactionRunner } from '../../database/transaction-runner';
 import { MailDeliveryError, MailService } from '../../mail/mail.service';
 import { ClinicsService } from '../clinics/clinics.service';
 import { PatientsService } from '../patients/patients.service';
-import type { PortalInvitationRow } from './portal-invitations.repository';
+import { PatientAccessService } from './patient-access.service';
+import {
+  InvitationClosedError,
+  InvitationEmailMismatchError,
+} from './portal-invitation-errors';
+import type {
+  InvitationByToken,
+  PortalInvitationRow,
+} from './portal-invitations.repository';
 import { PortalInvitationsRepository } from './portal-invitations.repository';
-import { PortalInvitationsService } from './portal-invitations.service';
+import {
+  invitationState,
+  PortalInvitationsService,
+} from './portal-invitations.service';
+
+/** A well-formed token: 43 base64url characters. */
+const TOKEN = 'A'.repeat(43);
 
 const CLINIC_ID = '00000000-0000-4000-8000-000000000001';
 const PATIENT_ID = '00000000-0000-4000-8000-000000000010';
@@ -66,7 +80,10 @@ describe('PortalInvitationsService', () => {
     replaceToken: vi.fn(),
     cancel: vi.fn(),
     hasAccess: vi.fn(),
+    findByTokenHash: vi.fn(),
+    markAccepted: vi.fn(),
   };
+  const patientAccess = { grant: vi.fn() };
   const patients = { getById: vi.fn() };
   const clinics = { listMembershipsForUser: vi.fn() };
   const mail = { send: vi.fn() };
@@ -97,6 +114,7 @@ describe('PortalInvitationsService', () => {
         { provide: PortalInvitationsRepository, useValue: repository },
         { provide: PatientsService, useValue: patients },
         { provide: ClinicsService, useValue: clinics },
+        { provide: PatientAccessService, useValue: patientAccess },
         { provide: MailService, useValue: mail },
         { provide: TransactionRunner, useValue: transactions },
         { provide: CLOCK, useValue: { now: () => NOW } },
@@ -384,4 +402,204 @@ describe('PortalInvitationsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
   });
+
+  describe('lookup', () => {
+    it('shows the preview of a pending invitation, found by the hash', async () => {
+      repository.findByTokenHash.mockResolvedValue(byToken());
+
+      await expect(service.lookup(TOKEN)).resolves.toEqual({
+        state: 'pending',
+        invitation: {
+          inviterName: 'Carmen Rojas',
+          clinicName: 'Nutrición Rojas',
+          patientFirstName: 'Laura',
+          inviteeType: 'self',
+          invitedEmail: 'laura@example.com',
+          expiresAt: IN_SEVEN_DAYS.toISOString(),
+        },
+      });
+      expect(repository.findByTokenHash).toHaveBeenCalledWith(
+        hashOpaqueToken(TOKEN),
+        undefined,
+      );
+    });
+
+    it.each([
+      ['expired', { expiresAt: NOW }],
+      ['used', { acceptedAt: NOW }],
+      ['invalid', { cancelledAt: NOW }],
+    ] as const)('shows only the state of a %s link', async (state, fields) => {
+      repository.findByTokenHash.mockResolvedValue(byToken(fields));
+
+      await expect(service.lookup(TOKEN)).resolves.toEqual({
+        state,
+        invitation: null,
+      });
+    });
+
+    it('treats an unknown token as invalid', async () => {
+      repository.findByTokenHash.mockResolvedValue(null);
+
+      await expect(service.lookup(TOKEN)).resolves.toEqual({
+        state: 'invalid',
+        invitation: null,
+      });
+    });
+
+    it('never queries a malformed token', async () => {
+      await expect(service.lookup('not a token')).resolves.toEqual({
+        state: 'invalid',
+        invitation: null,
+      });
+      expect(repository.findByTokenHash).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('claim and complete', () => {
+    const invitee = { id: '00000000-0000-4000-8000-000000000030' };
+
+    it('locks the invitation in the transaction, grants and marks it accepted', async () => {
+      repository.findByTokenHash.mockResolvedValue(byToken());
+      repository.markAccepted.mockResolvedValue(true);
+
+      await expect(
+        service.accept(
+          TOKEN,
+          { id: invitee.id, email: 'Laura@Example.com' },
+          TX as never,
+        ),
+      ).resolves.toEqual({ patientId: PATIENT_ID });
+
+      expect(repository.findByTokenHash).toHaveBeenCalledWith(
+        hashOpaqueToken(TOKEN),
+        TX,
+      );
+      expect(patientAccess.grant).toHaveBeenCalledWith(
+        {
+          userId: invitee.id,
+          patientId: PATIENT_ID,
+          relationship: 'self',
+          invitedByUserId: user.id,
+        },
+        NOW,
+        TX,
+      );
+      expect(repository.markAccepted).toHaveBeenCalledWith(
+        INVITATION_ID,
+        NOW,
+        TX,
+      );
+    });
+
+    it('refuses another email before granting anything', async () => {
+      repository.findByTokenHash.mockResolvedValue(byToken());
+
+      await expect(
+        service.accept(
+          TOKEN,
+          { id: invitee.id, email: 'someone.else@example.com' },
+          TX as never,
+        ),
+      ).rejects.toThrow(InvitationEmailMismatchError);
+      expect(patientAccess.grant).not.toHaveBeenCalled();
+      expect(repository.markAccepted).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['expired', { expiresAt: NOW }],
+      ['used', { acceptedAt: NOW }],
+      ['invalid', { cancelledAt: NOW }],
+    ] as const)('refuses a %s link', async (state, fields) => {
+      repository.findByTokenHash.mockResolvedValue(byToken(fields));
+
+      const error = await service
+        .claim(TOKEN, TX as never)
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(InvitationClosedError);
+      expect((error as InvitationClosedError).state).toBe(state);
+    });
+
+    it('reports the link as used when the conditional update loses', async () => {
+      repository.findByTokenHash.mockResolvedValue(byToken());
+      repository.markAccepted.mockResolvedValue(false);
+
+      await expect(
+        service.accept(
+          TOKEN,
+          { id: invitee.id, email: 'laura@example.com' },
+          TX as never,
+        ),
+      ).rejects.toThrow(InvitationClosedError);
+    });
+  });
 });
+
+describe('invitationState', () => {
+  const now = new Date('2026-12-05T12:00:00.000Z');
+
+  it('is pending while open and ahead of its expiry', () => {
+    expect(invitationState(byToken(), now)).toBe('pending');
+  });
+
+  it('is invalid for an unknown token or a deleted patient', () => {
+    expect(invitationState(null, now)).toBe('invalid');
+    expect(invitationState(byToken({ patientDeleted: true }), now)).toBe(
+      'invalid',
+    );
+  });
+
+  it('is used once accepted, even after the expiry', () => {
+    expect(
+      invitationState(
+        byToken({ acceptedAt: now, expiresAt: new Date('2026-12-01') }),
+        now,
+      ),
+    ).toBe('used');
+  });
+
+  it('is invalid when the clinic cancelled it before it expired', () => {
+    expect(
+      invitationState(
+        byToken({
+          cancelledAt: new Date('2026-12-02'),
+          expiresAt: new Date('2026-12-04'),
+        }),
+        now,
+      ),
+    ).toBe('invalid');
+  });
+
+  it('stays expired when a later invitation closed it after the expiry', () => {
+    expect(
+      invitationState(
+        byToken({
+          cancelledAt: new Date('2026-12-05'),
+          expiresAt: new Date('2026-12-04'),
+        }),
+        now,
+      ),
+    ).toBe('expired');
+  });
+});
+
+function byToken(
+  overrides: Partial<InvitationByToken> = {},
+): InvitationByToken {
+  return {
+    id: INVITATION_ID,
+    patientId: PATIENT_ID,
+    clinicId: CLINIC_ID,
+    invitedEmail: 'laura@example.com',
+    inviteeType: 'self',
+    expiresAt: IN_SEVEN_DAYS,
+    acceptedAt: null,
+    cancelledAt: null,
+    createdByUserId: user.id,
+    inviterName: 'Carmen Rojas',
+    clinicName: 'Nutrición Rojas',
+    patientFirstName: 'Laura',
+    patientDeleted: false,
+    ...overrides,
+  };
+}

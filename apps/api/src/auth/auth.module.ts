@@ -21,6 +21,8 @@ import { LocalStrategy } from './local.strategy';
 import { OnboardingService } from './onboarding/onboarding.service';
 import { PasswordHasher } from './passwords/password-hasher';
 import { PasswordResetService } from './passwords/password-reset.service';
+import { PortalInvitationAcceptanceService } from './portal-invitations/portal-invitation-acceptance.service';
+import { PortalInvitationsAuthController } from './portal-invitations/portal-invitations-auth.controller';
 import { AuthThrottlerGuard } from './rate-limit/auth-throttler.guard';
 import { createThrottlerOptions } from './rate-limit/rate-limit';
 import { SessionCookie } from './sessions/session-cookie';
@@ -40,7 +42,11 @@ import { AuthTokensRepository } from './tokens/auth-tokens.repository';
       useFactory: (config: AppConfig) => createThrottlerOptions(config),
     }),
   ],
-  controllers: [AuthController, GoogleAuthController],
+  controllers: [
+    AuthController,
+    GoogleAuthController,
+    PortalInvitationsAuthController,
+  ],
   providers: [
     AuthAccountsRepository,
     AuthCleanupJob,
@@ -57,6 +63,7 @@ import { AuthTokensRepository } from './tokens/auth-tokens.repository';
     OnboardingService,
     PasswordHasher,
     PasswordResetService,
+    PortalInvitationAcceptanceService,
     SessionsRepository,
     SessionsService,
     SessionCookie,

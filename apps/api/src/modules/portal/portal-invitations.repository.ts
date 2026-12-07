@@ -3,6 +3,7 @@ import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import type { Database } from '../../database/client';
 import { DATABASE } from '../../database/database.tokens';
 import {
+  clinics,
   patientAccess,
   patients,
   portalInvitations,
@@ -11,6 +12,28 @@ import {
 import type { Transaction } from '../../database/transaction-runner';
 
 export type PortalInvitationRow = typeof portalInvitations.$inferSelect;
+
+/**
+ * An invitation found by its token, with what the invitation page shows and
+ * what acceptance needs. Lookups by token are not clinic-scoped: the token
+ * itself is the credential, and the invitation carries its clinic.
+ */
+export interface InvitationByToken {
+  id: string;
+  patientId: string;
+  clinicId: string;
+  invitedEmail: string;
+  inviteeType: 'self' | 'guardian';
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  cancelledAt: Date | null;
+  createdByUserId: string;
+  inviterName: string;
+  clinicName: string;
+  patientFirstName: string;
+  /** A soft-deleted patient makes the link invalid. */
+  patientDeleted: boolean;
+}
 
 export type NewPortalInvitation = Pick<
   typeof portalInvitations.$inferInsert,
@@ -134,6 +157,71 @@ export class PortalInvitationsRepository {
       )
       .returning();
     return row ?? null;
+  }
+
+  /**
+   * The invitation whose token hashes to `tokenHash`, whatever its state, or
+   * `null`. With `tx`, the invitation row stays locked until `tx` ends, so
+   * two acceptances of one token run one after the other.
+   */
+  async findByTokenHash(
+    tokenHash: string,
+    tx?: Transaction,
+  ): Promise<InvitationByToken | null> {
+    const query = (tx ?? this.db)
+      .select({
+        id: portalInvitations.id,
+        patientId: portalInvitations.patientId,
+        clinicId: portalInvitations.clinicId,
+        invitedEmail: portalInvitations.invitedEmail,
+        inviteeType: portalInvitations.inviteeType,
+        expiresAt: portalInvitations.expiresAt,
+        acceptedAt: portalInvitations.acceptedAt,
+        cancelledAt: portalInvitations.cancelledAt,
+        createdByUserId: portalInvitations.createdByUserId,
+        inviterName: users.name,
+        clinicName: clinics.name,
+        patientFirstName: patients.firstName,
+        patientDeletedAt: patients.deletedAt,
+      })
+      .from(portalInvitations)
+      .innerJoin(
+        patients,
+        and(
+          eq(patients.id, portalInvitations.patientId),
+          eq(patients.clinicId, portalInvitations.clinicId),
+        ),
+      )
+      .innerJoin(clinics, eq(clinics.id, portalInvitations.clinicId))
+      .innerJoin(users, eq(users.id, portalInvitations.createdByUserId))
+      .where(eq(portalInvitations.tokenHash, tokenHash))
+      .limit(1);
+    const [row] = tx
+      ? await query.for('update', { of: portalInvitations })
+      : await query;
+    if (!row) {
+      return null;
+    }
+    const { patientDeletedAt, ...rest } = row;
+    return { ...rest, patientDeleted: patientDeletedAt !== null };
+  }
+
+  /**
+   * Marks a pending invitation accepted. `false` when it is no longer pending
+   * (accepted, cancelled, replaced or expired meanwhile): the conditional
+   * update is what makes a token grant once.
+   */
+  async markAccepted(
+    invitationId: string,
+    now: Date,
+    tx: Transaction,
+  ): Promise<boolean> {
+    const rows = await tx
+      .update(portalInvitations)
+      .set({ acceptedAt: now })
+      .where(and(eq(portalInvitations.id, invitationId), pending(now)))
+      .returning({ id: portalInvitations.id });
+    return rows.length > 0;
   }
 
   /** Cancels a pending invitation. `false` when there is none to cancel. */

@@ -6,9 +6,17 @@ import { AppModule } from '../../app.module';
 import { APP_CONFIG } from '../../config/app-config';
 import type { DatabaseConnection } from '../../database/client';
 import { DATABASE_CONNECTION } from '../../database/database.tokens';
-import { authAccounts, sessions, users } from '../../database/schema';
+import {
+  authAccounts,
+  patientAccess,
+  portalInvitations,
+  sessions,
+  users,
+} from '../../database/schema';
 import {
   insertAuthAccount,
+  insertClinic,
+  insertPatient,
   insertSession,
   insertUser,
 } from '../../database/testing/fixtures';
@@ -17,7 +25,7 @@ import { MAIL_TRANSPORT } from '../../mail/mail-transport';
 import { FakeMailTransport } from '../../mail/testing/fake-mail-transport';
 import { GOOGLE_RATE_LIMITS, IP_THROTTLER } from '../rate-limit/rate-limit';
 import { PRODUCTION_SESSION_COOKIE } from '../sessions/session-cookie';
-import { hashOpaqueToken } from '../tokens/opaque-token';
+import { generateOpaqueToken, hashOpaqueToken } from '../tokens/opaque-token';
 import { PRODUCTION_GOOGLE_FLOW_COOKIE } from './google-flow-cookie';
 import { type GoogleIdentity, GoogleOidcClient } from './google-oidc.client';
 
@@ -417,6 +425,133 @@ describe('GoogleAuthController', () => {
       }
 
       expect((await get(CALLBACK, undefined, ip)).status).toBe(429);
+    });
+  });
+
+  describe('from a portal invitation (#132)', () => {
+    async function invite(
+      email: string,
+      overrides: Partial<typeof portalInvitations.$inferInsert> = {},
+    ) {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+      const inviter = await insertUser(connection.db);
+      const token = generateOpaqueToken();
+      await connection.db.insert(portalInvitations).values({
+        patientId: patient.id,
+        clinicId: clinic.id,
+        invitedEmail: email,
+        inviteeType: 'guardian',
+        tokenHash: hashOpaqueToken(token),
+        sentAt: new Date(),
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdByUserId: inviter.id,
+        ...overrides,
+      });
+      return { token, patient, inviter };
+    }
+
+    function flowWith(token: string) {
+      return `${FLOW_COOKIE}.${token}`;
+    }
+
+    async function grantsOf(userId: string) {
+      return connection.db
+        .select()
+        .from(patientAccess)
+        .where(eq(patientAccess.userId, userId));
+    }
+
+    it('keeps the invitation in the flow cookie, never in the Google URL', async () => {
+      const token = generateOpaqueToken();
+
+      const response = await get(`google?invitation=${token}`);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(GOOGLE_URL);
+      expect(setCookie(response, PRODUCTION_GOOGLE_FLOW_COOKIE)).toMatch(
+        new RegExp(
+          `^__Host-google-flow=the-state\\.the-nonce\\.code\\.${token};`,
+        ),
+      );
+    });
+
+    it('refuses a malformed invitation before going to Google', async () => {
+      const response = await get('google?invitation=not-a-token');
+
+      expectFailure(response);
+      expect(oidc.createAuthorizationRequest).not.toHaveBeenCalled();
+    });
+
+    it('creates the account, grants the profile and lands on it', async () => {
+      const { token, patient, inviter } = await invite('invited@gmail.com');
+      signsInAs({ email: 'Invited@Gmail.com', name: 'Rosa' });
+
+      const response = await get(CALLBACK, flowWith(token));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        `/portal/inicio?patient=${patient.id}`,
+      );
+      expect(setCookie(response, PRODUCTION_SESSION_COOKIE)).toBeDefined();
+      const user = await userByEmail('invited@gmail.com');
+      expect(await grantsOf(user.id)).toEqual([
+        expect.objectContaining({
+          patientId: patient.id,
+          relationship: 'guardian',
+          invitedByUserId: inviter.id,
+          revokedAt: null,
+        }),
+      ]);
+      const [invitation] = await connection.db
+        .select()
+        .from(portalInvitations)
+        .where(eq(portalInvitations.tokenHash, hashOpaqueToken(token)));
+      expect(invitation.acceptedAt).toBeInstanceOf(Date);
+    });
+
+    it('changes nothing when Google returns another email', async () => {
+      const { token } = await invite('invited.two@gmail.com');
+      signsInAs({ email: 'intruder@gmail.com' });
+
+      const response = await get(CALLBACK, flowWith(token));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        `/invitacion/${token}?error=google-email`,
+      );
+      expectNoSession(response);
+      expect(await userByEmail('intruder@gmail.com')).toBeUndefined();
+      const [invitation] = await connection.db
+        .select()
+        .from(portalInvitations)
+        .where(eq(portalInvitations.tokenHash, hashOpaqueToken(token)));
+      expect(invitation.acceptedAt).toBeNull();
+    });
+
+    it('returns a closed link to the invitation page, creating no account', async () => {
+      const { token } = await invite('late@gmail.com', {
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      signsInAs({ email: 'late@gmail.com' });
+
+      const response = await get(CALLBACK, flowWith(token));
+
+      expect(response.headers.get('location')).toBe(`/invitacion/${token}`);
+      expectNoSession(response);
+      expect(await userByEmail('late@gmail.com')).toBeUndefined();
+    });
+
+    it('never logs the token or the email', async () => {
+      const { token } = await invite('quiet@gmail.com');
+      signsInAs({ email: 'other.person@gmail.com' });
+
+      await get(CALLBACK, flowWith(token));
+
+      const log = logger.lines.join('\n');
+      expect(log).not.toContain(token);
+      expect(log).not.toContain('other.person@gmail.com');
+      expect(log).not.toContain('quiet@gmail.com');
     });
   });
 });

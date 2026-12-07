@@ -3,6 +3,7 @@ import {
   Get,
   Logger,
   NotFoundException,
+  Query,
   Redirect,
   Req,
   Res,
@@ -10,6 +11,11 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
+import {
+  InvitationClosedError,
+  InvitationEmailMismatchError,
+} from '../../modules/portal/portal-invitation-errors';
+import { isWellFormedOpaqueToken } from '../tokens/opaque-token';
 import { AuthService } from '../auth.service';
 import { AuthThrottlerGuard } from '../rate-limit/auth-throttler.guard';
 import { GOOGLE_RATE_LIMITS, RateLimit } from '../rate-limit/rate-limit';
@@ -22,6 +28,8 @@ export const GOOGLE_FAILURE_PATH = '/login?error=google';
 /** Clinic staff, portal users and onboarding each get routed by the web app. */
 export const GOOGLE_SIGNED_IN_PATH = '/';
 export const GOOGLE_NEW_ACCOUNT_PATH = '/onboarding';
+/** `?error=` on the invitation page: Google returned another email (D4). */
+export const GOOGLE_EMAIL_MISMATCH = 'google-email';
 
 interface RedirectTo {
   url: string;
@@ -50,12 +58,21 @@ export class GoogleAuthController {
   @RateLimit(GOOGLE_RATE_LIMITS)
   @UseGuards(AuthThrottlerGuard)
   async start(
+    @Query('invitation') invitation: unknown,
     @Res({ passthrough: true }) response: Response,
   ): Promise<RedirectTo> {
     this.requireEnabled();
+    // From the invitation page (#132): the token rides in the flow cookie,
+    // never through Google. A malformed one fails here, before Google.
+    if (
+      invitation !== undefined &&
+      (typeof invitation !== 'string' || !isWellFormedOpaqueToken(invitation))
+    ) {
+      return { url: GOOGLE_FAILURE_PATH };
+    }
     try {
       const { url, checks } = await this.google.start();
-      this.flowCookie.set(response, checks);
+      this.flowCookie.set(response, checks, invitation);
       return { url };
     } catch (error) {
       this.logFailure(error);
@@ -73,8 +90,12 @@ export class GoogleAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<RedirectTo> {
     this.requireEnabled();
+    const invitation = this.flowCookie.readInvitation(request);
     // Good for one attempt, whatever happens next.
     this.flowCookie.clear(response);
+    if (invitation) {
+      return this.finishInvitation(request, response, invitation);
+    }
     try {
       const { userId, created } = await this.google.finish(
         queryOf(request),
@@ -95,6 +116,42 @@ export class GoogleAuthController {
     }
   }
 
+  /**
+   * A sign-in started from a portal invitation. Success lands on the new
+   * profile; any failure returns to the invitation page, which shows the
+   * link's state (closed links) or the error code, and nothing changed.
+   */
+  private async finishInvitation(
+    request: Request,
+    response: Response,
+    invitation: string,
+  ): Promise<RedirectTo> {
+    const invitationPath = `/invitacion/${encodeURIComponent(invitation)}`;
+    try {
+      const { userId, patientId } = await this.google.finishInvitation(
+        queryOf(request),
+        this.flowCookie.read(request),
+        invitation,
+      );
+      const { token, expiresAt } = await this.authService.startSession(
+        userId,
+        this.sessionCookie.read(request),
+        request.get('user-agent'),
+      );
+      this.sessionCookie.set(response, token, expiresAt);
+      return { url: portalProfilePath(patientId) };
+    } catch (error) {
+      this.logFailure(error);
+      if (error instanceof InvitationClosedError) {
+        return { url: invitationPath };
+      }
+      if (error instanceof InvitationEmailMismatchError) {
+        return { url: `${invitationPath}?error=${GOOGLE_EMAIL_MISMATCH}` };
+      }
+      return { url: `${invitationPath}?error=google` };
+    }
+  }
+
   private requireEnabled(): void {
     if (!this.google.enabled) {
       throw new NotFoundException();
@@ -106,11 +163,18 @@ export class GoogleAuthController {
     let cause: string = typeof error;
     if (error instanceof GoogleSignInError) {
       cause = error.reason;
+    } else if (error instanceof InvitationClosedError) {
+      cause = `invitation-${error.state}`;
     } else if (error instanceof Error) {
       cause = error.name;
     }
     this.logger.warn(`Google sign-in failed (${cause})`);
   }
+}
+
+/** Where an accepted invitation lands: the portal, on the new profile. */
+export function portalProfilePath(patientId: string): string {
+  return `/portal/inicio?patient=${encodeURIComponent(patientId)}`;
 }
 
 /** The raw query string, as `request.query` has already been parsed. */

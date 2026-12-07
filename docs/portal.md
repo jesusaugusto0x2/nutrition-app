@@ -107,12 +107,93 @@ new invitation first closes the patient's open one if it already expired
   (`PortalInvitationsRepository.hasAccess` filters `revoked_at`), so a
   person whose access was revoked can be invited again.
 
-**For #132 (accepting):** look the token up by its hash; check expiry before
-anything else, so an expired link closed by a later create still reads as
-expired; treat unknown, cancelled and replaced tokens the same («invalid»);
-accept with a conditional update on an open, unexpired row so a token grants
-once. Accepting for someone whose grant to that patient was revoked
-reactivates that row (see «Grants» below), it never inserts a second one.
+### Accepting an invitation (#132)
+
+**Status: implemented (API).** The web pages are #93.
+
+**Where it lives.** The routes are under `/api/auth/portal-invitations`, not
+`/api/portal`: like signing in, accepting comes before any portal access
+(CLAUDE.md allows `/api/auth` for that), and the invitee may have no account
+yet. `PortalInvitationsAuthController` and `PortalInvitationAcceptanceService`
+are in the auth module, because they create accounts and sessions; the
+invitation and the grant belong to the portal module, whose
+`PortalInvitationsService.claim` / `complete` run inside the transaction the
+auth side opens (the portal module cannot import auth).
+
+**Link states** (`invitationState`, one function for every path):
+
+| State     | When                                                                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending` | open (not accepted, not cancelled) and `expires_at` ahead                                                                               |
+| `used`    | accepted, whenever that was                                                                                                             |
+| `expired` | past `expires_at`, also when a later invitation closed it (`cancelled_at` after the expiry)                                             |
+| `invalid` | unknown token (never issued, or replaced by a resend), cancelled by the clinic before it expired, soft-deleted patient, malformed token |
+
+**Endpoints:**
+
+| Method and path                                           | Session  | Result                                                                                                                                                                  |
+| --------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/auth/portal-invitations/:token`                 | public   | 200 `{ state, invitation }`; `invitation` (inviter name, clinic name, patient first name, invitee type, invited email, expiry) only while `pending`                     |
+| `POST …/:token/accept-with-password` `{ name, password }` | public   | 202, no body, no session. 404 `INVITATION_INVALID`, 410 `INVITATION_EXPIRED`, 409 `INVITATION_USED`, 400 `COMPROMISED_PASSWORD` / validation, 403 `EMAIL_AUTH_DISABLED` |
+| `POST …/:token/accept`                                    | required | 200 `{ patientId }`. 403 `INVITATION_EMAIL_MISMATCH` when the session's email is not the invited one; the same 404/410/409 codes                                        |
+| `GET /api/auth/google?invitation=<token>`                 | public   | Google sign-in that accepts the invitation; see «Google» below                                                                                                          |
+
+- **Why the public routes are public:** the invitee opens the link before
+  signing in, usually before having an account. The 256-bit token in the path
+  is the credential. The lookup is a GET that changes nothing, so link
+  previews (WhatsApp, email clients) are harmless; the POSTs pass `CsrfGuard`
+  like every write. All are rate limited per IP (lookup 30, accept 10 per 15
+  minutes).
+- **Nothing reveals whether an email has an account.** The lookup answers the
+  same for both; a closed link carries its state only.
+- **One transaction per acceptance:** claim (the invitation row is locked with
+  `FOR UPDATE`, so two acceptances of one token run in turn), create or
+  resolve the account, grant (`PatientAccessService.grant`: insert, or
+  reactivate a revoked row, «Activo desde» restarting; an active grant is
+  left alone), then `markAccepted` with a conditional update on a pending row.
+  Two clicks at the same time grant once: the second gets 409
+  `INVITATION_USED`. Emails and the session cookie come after the commit.
+- **The grant:** relationship = the invitation's invitee type;
+  `invited_by_user_id` = the invitation's `created_by_user_id` («Tu
+  nutricionista»).
+
+**With a password (email auth on only).** Like sign-up, the response is 202
+whether or not the invited email already has an account, and the work runs in
+the background:
+
+- No account yet → an **unverified** user (the email comes from the
+  invitation, never from the body; `name` is typed by the invitee), the grant
+  and the accepted invitation in one transaction; then the usual verification
+  email. The user signs in by verifying, and lands on the portal (the grant
+  is there).
+- An account already exists → nothing changes and the owner gets the
+  `sign-up-attempt` notice; they accept by signing in and opening the link
+  again (the signed-in path).
+- **Why the account starts unverified:** holding the link does not prove
+  owning the inbox: the clinic may have sent it by WhatsApp, and it may have
+  reached someone else. Marking the email verified would let that person keep
+  a password on another person's email. Password sign-in already refuses
+  unverified emails, so the verification email is the proof. Trade-off: the
+  invitation is consumed when the password is set, before the email is
+  verified; if a stranger did it, the real invitee sees «Invitación usada»
+  and the clinic revokes and re-invites (a later Google sign-in by the real
+  owner also takes the unverified account over, see authentication.md).
+
+**Signed in (D3).** The session's email must equal the invited one (403
+otherwise, nothing changes). It adds the profile to any account, staff
+included (a nutritionist who is a patient elsewhere).
+
+**With Google (D4).** The token rides in the Google flow cookie (fourth part,
+same lifetime, never sent to Google). In one transaction: claim, require
+Google's email to be the invited one before touching any account, resolve the
+account with the usual Google rules (linked `sub`, authoritative email,
+pre-registration takeover, new user), grant to that account's stored email
+(an account linked by `sub` whose stored email is another one is refused),
+mark accepted. Redirects: success → `/portal/inicio?patient=<id>` with a new
+session; closed link → `/invitacion/<token>`; another Google email →
+`/invitacion/<token>?error=google-email`; anything else →
+`/invitacion/<token>?error=google`. The log gets a fixed reason, never the
+token or an email.
 
 ## Grants (`patient_access`) (#94)
 
@@ -135,9 +216,12 @@ reactivates that row (see «Grants» below), it never inserts a second one.
   revocation takes effect on the next request without touching sessions.
   Handlers read them with `@PortalGrants()` / `@PortalPatientIds()`; the
   clinic of a grant always comes from the database, never from the client.
-- **`(user_id, patient_id)` stays unique.** Re-inviting someone whose grant
-  was revoked must reactivate that row (clear `revoked_at`, set the new
-  inviter), not insert a second one — #132 implements acceptance.
+- **`(user_id, patient_id)` stays unique.** Accepting a new invitation for
+  someone whose grant was revoked reactivates that row
+  (`PatientAccessRepository.grant`: clears `revoked_at` and
+  `last_accessed_at`, sets the new inviter and relationship, restarts
+  `created_at`, «Activo desde»), never a second one. An active grant is left
+  as it is.
 - **«Último ingreso» is refreshed at most once an hour**
   (`LAST_ACCESS_REFRESH_MS`), by the progress endpoint, so reading the portal
   does not turn every request into a write.
@@ -382,3 +466,9 @@ child. Design: `Perfiles-elegir-*`, `Perfiles-cambiar-*`,
 - **Why does an expired invitation end up with `cancelled_at`?** The partial
   unique index only knows open rows; closing the expired one is what lets the
   next invitation in.
+- **Why are the accept routes under `/api/auth` and not `/api/portal`?**
+  Portal routes require `@PortalAccess()`, which an invitee does not have yet;
+  accepting is part of getting an account, like signing in.
+- **Why does accepting with a password not sign the user in?** The account is
+  unverified until the emailed link is opened (see «With a password»). Google
+  and the signed-in path prove the email, so they land on the portal at once.
