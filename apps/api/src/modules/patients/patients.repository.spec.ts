@@ -9,7 +9,8 @@ import {
 } from '../../database/testing/fixtures';
 import { PatientsRepository } from './patients.repository';
 
-const BY_NAME = { sort: 'name' } as const;
+const BY_NAME = { sort: 'name', status: 'active' } as const;
+const RECENT = { sort: 'recent', status: 'active' } as const;
 
 describe('PatientsRepository', () => {
   let connection: DatabaseConnection;
@@ -113,7 +114,7 @@ describe('PatientsRepository', () => {
         deletedAt: new Date(),
       });
 
-      const [row] = await repository.findList(clinic.id, { sort: 'recent' });
+      const [row] = await repository.findList(clinic.id, RECENT);
 
       expect(row.lastConsultationDate).toBe('2026-01-10');
       expect(row.currentWeight).toBe(70);
@@ -182,7 +183,7 @@ describe('PatientsRepository', () => {
         weightKg: 71,
       });
 
-      const [row] = await repository.findList(clinic.id, { sort: 'recent' });
+      const [row] = await repository.findList(clinic.id, RECENT);
 
       expect(row.lastConsultationDate).toBe('2026-03-10');
       expect(row.currentWeight).toBe(70.5);
@@ -193,7 +194,7 @@ describe('PatientsRepository', () => {
       const clinic = await insertClinic(connection.db);
       await insertPatient(connection.db, clinic.id);
 
-      const [row] = await repository.findList(clinic.id, { sort: 'recent' });
+      const [row] = await repository.findList(clinic.id, RECENT);
 
       expect(row.lastConsultationDate).toBeNull();
       expect(row.currentWeight).toBeNull();
@@ -208,9 +209,9 @@ describe('PatientsRepository', () => {
         weightKg: 65,
       });
 
-      await expect(
-        repository.findList(clinicA.id, { sort: 'recent' }),
-      ).resolves.toEqual([]);
+      await expect(repository.findList(clinicA.id, RECENT)).resolves.toEqual(
+        [],
+      );
     });
   });
 
@@ -229,6 +230,7 @@ describe('PatientsRepository', () => {
       const result = await repository.findList(clinic.id, {
         q: 'maria',
         sort: 'recent',
+        status: 'active',
       });
 
       expect(result.map((row) => row.patient.id)).toEqual([maria.id]);
@@ -248,6 +250,7 @@ describe('PatientsRepository', () => {
       const result = await repository.findList(clinic.id, {
         q: 'ana per',
         sort: 'recent',
+        status: 'active',
       });
 
       expect(result.map((row) => row.patient.id)).toEqual([ana.id]);
@@ -261,7 +264,7 @@ describe('PatientsRepository', () => {
       });
 
       await expect(
-        repository.findList(clinic.id, { q: '50%', sort: 'recent' }),
+        repository.findList(clinic.id, { ...RECENT, q: '50%' }),
       ).resolves.toEqual([]);
     });
 
@@ -271,7 +274,7 @@ describe('PatientsRepository', () => {
       await insertPatient(connection.db, clinicB.id, { firstName: 'María' });
 
       await expect(
-        repository.findList(clinicA.id, { q: 'maria', sort: 'recent' }),
+        repository.findList(clinicA.id, { ...RECENT, q: 'maria' }),
       ).resolves.toEqual([]);
     });
   });
@@ -298,7 +301,7 @@ describe('PatientsRepository', () => {
         date: '2026-03-10',
       });
 
-      const result = await repository.findList(clinic.id, { sort: 'recent' });
+      const result = await repository.findList(clinic.id, RECENT);
 
       expect(result.map((row) => row.patient.id)).toEqual([
         recent.id,
@@ -439,6 +442,139 @@ describe('PatientsRepository', () => {
         .from(patients)
         .where(eq(patients.id, patientOfB.id));
       expect(row.lastViewedAt).toBeNull();
+    });
+  });
+
+  describe('archive', () => {
+    const ARCHIVED_AT = new Date('2026-12-10T15:00:00Z');
+
+    it('archives without changing updated_at and keeps the first time', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+
+      const archived = await repository.setArchived(
+        clinic.id,
+        patient.id,
+        ARCHIVED_AT,
+      );
+      const again = await repository.setArchived(
+        clinic.id,
+        patient.id,
+        new Date('2026-12-11T09:00:00Z'),
+      );
+
+      expect(archived?.archivedAt).toEqual(ARCHIVED_AT);
+      expect(archived?.updatedAt).toEqual(patient.updatedAt);
+      expect(again?.archivedAt).toEqual(ARCHIVED_AT);
+    });
+
+    it('restores an archived patient', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id, {
+        archivedAt: ARCHIVED_AT,
+      });
+
+      const restored = await repository.setArchived(
+        clinic.id,
+        patient.id,
+        null,
+      );
+
+      expect(restored?.archivedAt).toBeNull();
+      expect(restored?.updatedAt).toEqual(patient.updatedAt);
+    });
+
+    it("cannot archive or restore another clinic's or a deleted patient", async () => {
+      const clinicA = await insertClinic(connection.db);
+      const clinicB = await insertClinic(connection.db);
+      const patientOfB = await insertPatient(connection.db, clinicB.id, {
+        archivedAt: ARCHIVED_AT,
+      });
+      const deleted = await insertPatient(connection.db, clinicA.id, {
+        deletedAt: new Date(),
+      });
+
+      await expect(
+        repository.setArchived(clinicA.id, patientOfB.id, null),
+      ).resolves.toBeUndefined();
+      await expect(
+        repository.setArchived(clinicA.id, deleted.id, ARCHIVED_AT),
+      ).resolves.toBeUndefined();
+
+      const [row] = await connection.db
+        .select()
+        .from(patients)
+        .where(eq(patients.id, patientOfB.id));
+      expect(row.archivedAt).toEqual(ARCHIVED_AT);
+    });
+
+    it('lists archived patients only under the archived status, searchable', async () => {
+      const clinic = await insertClinic(connection.db);
+      const active = await insertPatient(connection.db, clinic.id, {
+        firstName: 'Ana',
+      });
+      const archived = await insertPatient(connection.db, clinic.id, {
+        firstName: 'Ánibal',
+        archivedAt: ARCHIVED_AT,
+      });
+
+      const activeList = await repository.findList(clinic.id, RECENT);
+      const archivedList = await repository.findList(clinic.id, {
+        ...RECENT,
+        status: 'archived',
+      });
+      const activeSearch = await repository.findList(clinic.id, {
+        ...RECENT,
+        q: 'ani',
+      });
+      const archivedSearch = await repository.findList(clinic.id, {
+        ...RECENT,
+        status: 'archived',
+        q: 'ani',
+      });
+
+      expect(activeList.map((row) => row.patient.id)).toEqual([active.id]);
+      expect(archivedList.map((row) => row.patient.id)).toEqual([archived.id]);
+      expect(activeSearch).toEqual([]);
+      expect(archivedSearch.map((row) => row.patient.id)).toEqual([
+        archived.id,
+      ]);
+    });
+
+    it("never lists another clinic's or a deleted archived patient", async () => {
+      const clinicA = await insertClinic(connection.db);
+      const clinicB = await insertClinic(connection.db);
+      await insertPatient(connection.db, clinicB.id, {
+        archivedAt: ARCHIVED_AT,
+      });
+      await insertPatient(connection.db, clinicA.id, {
+        archivedAt: ARCHIVED_AT,
+        deletedAt: new Date(),
+      });
+
+      await expect(
+        repository.findList(clinicA.id, { ...RECENT, status: 'archived' }),
+      ).resolves.toEqual([]);
+    });
+
+    it('leaves archived patients out of recently viewed and the count, but readable by id', async () => {
+      const clinic = await insertClinic(connection.db);
+      await insertPatient(connection.db, clinic.id, {
+        lastViewedAt: new Date('2026-12-04T10:00:00Z'),
+      });
+      const archived = await insertPatient(connection.db, clinic.id, {
+        lastViewedAt: new Date('2026-12-04T11:00:00Z'),
+        archivedAt: ARCHIVED_AT,
+      });
+
+      const recent = await repository.findRecentlyViewed(clinic.id, 4);
+
+      expect(recent).toHaveLength(1);
+      expect(recent[0].patient.id).not.toBe(archived.id);
+      await expect(repository.count(clinic.id)).resolves.toBe(1);
+      await expect(
+        repository.findById(clinic.id, archived.id),
+      ).resolves.toMatchObject({ id: archived.id, archivedAt: ARCHIVED_AT });
     });
   });
 });

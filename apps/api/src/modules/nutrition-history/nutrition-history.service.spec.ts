@@ -21,6 +21,7 @@ const laura: Patient = {
   sex: 'female',
   phone: null,
   address: null,
+  archivedAt: null,
   createdAt: '2026-03-10T10:00:00.000Z',
   updatedAt: '2026-03-10T10:00:00.000Z',
 };
