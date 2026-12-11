@@ -616,6 +616,105 @@ export const es = {
     signOutFailed: 'No pudimos cerrar la sesión. Inténtalo de nuevo.',
   },
   /*
+   * The page an invitee opens from the portal invitation link (#93):
+   * /invitacion/$token. It never tells a signed-out visitor whether the
+   * invited email already has an account.
+   */
+  invitation: {
+    panelTitleSelf: 'Tu progreso, a la vista.',
+    panelSubtitleSelf:
+      'Mira la evolución de tu peso y tus medidas entre consultas, desde tu teléfono o tu computadora.',
+    panelTitleGuardian: 'El progreso de tus hijos, a la vista.',
+    panelSubtitleGuardian:
+      'Mira cómo evolucionan entre consultas, desde tu teléfono o tu computadora.',
+    loading: 'Cargando la invitación…',
+    loadFailed: 'No pudimos cargar la invitación. Inténtalo de nuevo.',
+    retry: 'Reintentar',
+    greeting: (name: string) => `Hola, ${name}`,
+    greetingGeneric: 'Hola',
+    invitedSelf: (inviter: string, clinic: string) =>
+      `${inviter} te invitó a ver tu progreso en ${clinic}`,
+    invitedGuardian: (inviter: string, patient: string, clinic: string) =>
+      `${inviter} te invitó a ver el progreso de ${patient} en ${clinic}`,
+    benefitsSelf: [
+      'Tu peso, tus medidas y tu IMC de cada consulta',
+      'Gráficas de tu evolución',
+      'Solo para ver: los datos los registra tu nutricionista',
+    ],
+    benefitsGuardian: (patient: string) => [
+      `El peso, la talla, las medidas y el IMC de ${patient} en cada consulta`,
+      'Gráficas de su evolución',
+      'Solo para ver: los datos los registra su nutricionista',
+    ],
+    yourEmail: 'Tu email',
+    emailHelp:
+      'La invitación es para este email. Si no es el tuyo, avísale a tu nutricionista.',
+    googleHint: 'Usa la cuenta de Google de este mismo email.',
+    orPassword: 'o crea una contraseña',
+    googleOnly:
+      'Por ahora el acceso se crea con Google. Usa la cuenta de Google de este mismo email.',
+    submit: 'Crear mi acceso',
+    createFailed: 'No pudimos crear tu acceso. Inténtalo de nuevo.',
+    expires: (date: string) => `Esta invitación vence el ${date}.`,
+    haveAccount: '¿Ya tienes cuenta?',
+    signIn: 'Inicia sesión',
+    googleEmailTitle: 'Esta invitación es para otro email.',
+    googleEmail: (email: string) =>
+      `Esta invitación es para ${email}. Entra con la cuenta de Google de ese email.`,
+    googleFailedTitle: 'No pudimos continuar con Google.',
+    googleFailedBody: 'Inténtalo de nuevo o crea una contraseña.',
+    googleFailedBodyGoogleOnly: 'Inténtalo de nuevo en unos minutos.',
+    sameAccount: {
+      title: (email: string) => `Ya tienes una cuenta con ${email}`,
+      body: 'Al aceptar, se agrega un perfil nuevo a tu cuenta. Tus otros perfiles no cambian y ningún consultorio ve los datos del otro.',
+      accept: 'Aceptar invitación',
+      acceptFailed: 'No pudimos aceptar la invitación. Inténtalo de nuevo.',
+      notYou: (name: string) => `¿No eres ${name}?`,
+      signOut: 'Cerrar sesión',
+    },
+    otherAccount: {
+      title: (email: string) => `Esta invitación es para ${email}`,
+      body: (current: string) =>
+        `Entraste como ${current}. Para aceptarla, cierra sesión y entra con el email de la invitación.`,
+      signOut: 'Cerrar sesión y continuar',
+      signOutFailed: 'No pudimos cerrar la sesión. Inténtalo de nuevo.',
+      notForYou:
+        'Si esta invitación no es para ti, puedes cerrar esta página. No se aceptó nada.',
+    },
+    added: {
+      title: 'Agregamos un perfil nuevo',
+      bodySelf: (clinic: string) =>
+        `Ahora tu cuenta también ve tu progreso en ${clinic}. Puedes cambiar de perfil cuando quieras.`,
+      bodyGuardian: (patient: string, clinic: string) =>
+        `Ahora tu cuenta también ve el progreso de ${patient} en ${clinic}. Puedes cambiar de perfil cuando quieras.`,
+      you: 'Tú',
+      guardian: 'Representante',
+      viewSelf: (clinic: string) => `Ver mi progreso en ${clinic}`,
+      viewGuardian: (patient: string) => `Ver el progreso de ${patient}`,
+      allProfiles: 'Ver todos mis perfiles',
+    },
+    closed: {
+      expiredTitle: 'Esta invitación venció',
+      expiredBody:
+        'Las invitaciones duran 7 días. Pide a tu nutricionista que te envíe una nueva; te llegará por email.',
+      expiredBodyNoEmail:
+        'Las invitaciones duran 7 días. Pide a tu nutricionista que te envíe una nueva.',
+      invalidTitle: 'Esta invitación ya no es válida',
+      invalidBody: 'Pide a tu nutricionista que te envíe una nueva.',
+      invalidHint:
+        'Si te reenviaron la invitación, usa el enlace del email más reciente: los anteriores dejan de funcionar.',
+      invalidHintNoEmail:
+        'Si te reenviaron la invitación, usa el enlace más reciente: los anteriores dejan de funcionar.',
+      usedTitle: 'Esta invitación ya se usó',
+      usedBody:
+        'Ya se creó un acceso con esta invitación. Entra con tu email y contraseña, o con Google.',
+      usedHint:
+        '¿No la usaste tú? Avísale a tu nutricionista para que revise quién tiene acceso.',
+      signIn: 'Iniciar sesión',
+      backToSignIn: 'Volver a iniciar sesión',
+    },
+  },
+  /*
    * Patient portal (#95). It speaks «tú» to the patient; a guardian reads
    * about the child in the third person («Progreso de Sofía»).
    */
