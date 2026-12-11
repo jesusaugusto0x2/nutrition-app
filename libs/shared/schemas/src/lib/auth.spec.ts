@@ -69,6 +69,7 @@ describe('authMeSchema', () => {
         clinicId: '00000000-0000-4000-8000-000000000001',
         clinicName: 'Clinic',
         role: 'owner',
+        timeZone: 'America/Caracas',
       },
     ],
     patientAccess: [
@@ -198,6 +199,16 @@ describe('onboardingSchema', () => {
   it.each(['', '   ', 'x'.repeat(101)])('rejects %j', (clinicName) => {
     expect(onboardingSchema.safeParse({ clinicName }).success).toBe(false);
   });
+
+  it('accepts an IANA time zone and rejects an offset', () => {
+    expect(
+      onboardingSchema.parse({ clinicName: 'C', timeZone: 'Pacific/Auckland' }),
+    ).toEqual({ clinicName: 'C', timeZone: 'Pacific/Auckland' });
+    expect(
+      onboardingSchema.safeParse({ clinicName: 'C', timeZone: '+13:00' })
+        .success,
+    ).toBe(false);
+  });
 });
 
 describe('signUpSchema', () => {
@@ -226,6 +237,7 @@ describe('signUpSchema', () => {
     { ...body, password: 'too short' },
     { ...body, clinicName: '   ' },
     { ...body, clinicName: 'a'.repeat(101) },
+    { ...body, timeZone: 'Etc/GMT+4' },
     { email: body.email, password: body.password },
   ])('rejects %o', (value) => {
     expect(signUpSchema.safeParse(value).success).toBe(false);

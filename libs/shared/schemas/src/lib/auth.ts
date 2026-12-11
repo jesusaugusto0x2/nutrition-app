@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './common.js';
+import { idSchema, timeZoneSchema } from './common.js';
 
 /**
  * The single way emails are normalized before they are stored or looked up:
@@ -43,6 +43,8 @@ export const authMembershipSchema = z.object({
   clinicId: idSchema,
   clinicName: z.string(),
   role: membershipRoleSchema,
+  /** IANA zone of the clinic: the web computes «today» with it. */
+  timeZone: z.string(),
 });
 
 /** How an account can sign in: a password, Google, or both. */
@@ -137,12 +139,21 @@ export const signUpSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   clinicName: signUpNameSchema,
+  /**
+   * The browser's zone, stored as the new clinic's time zone. Optional: the
+   * clinic falls back to `DEFAULT_CLINIC_TIME_ZONE`.
+   */
+  timeZone: timeZoneSchema.optional(),
 });
 
 export type SignUp = z.infer<typeof signUpSchema>;
 
 /** Body of `POST /api/auth/onboarding`. */
-export const onboardingSchema = z.object({ clinicName: signUpNameSchema });
+export const onboardingSchema = z.object({
+  clinicName: signUpNameSchema,
+  /** Same as in `signUpSchema`: the browser's zone for the new clinic. */
+  timeZone: timeZoneSchema.optional(),
+});
 
 export type Onboarding = z.infer<typeof onboardingSchema>;
 
