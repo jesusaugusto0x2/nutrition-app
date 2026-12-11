@@ -71,8 +71,11 @@ export function CheckEmail({
   /** As the API received it: normalized. */
   email: string;
   purpose?: CheckEmailPurpose;
-  /** Back to the form, with what the user typed. */
-  onChangeEmail: () => void;
+  /**
+   * Back to the form, with what the user typed. Absent when the email is
+   * fixed (an invitation's), which hides that action.
+   */
+  onChangeEmail?: () => void;
 }) {
   const text = texts[purpose];
   const resendVerification = useResendVerification();
@@ -143,13 +146,15 @@ export function CheckEmail({
             ? t.checkEmail.resendIn(formatCountdown(secondsLeft))
             : t.checkEmail.resend}
         </Button>
-        <Button
-          variant="text"
-          className="self-center font-bold lg:self-auto"
-          onClick={onChangeEmail}
-        >
-          {text.changeEmail}
-        </Button>
+        {onChangeEmail && (
+          <Button
+            variant="text"
+            className="self-center font-bold lg:self-auto"
+            onClick={onChangeEmail}
+          >
+            {text.changeEmail}
+          </Button>
+        )}
       </div>
 
       <footer className="mt-auto border-t pt-5 text-center lg:mt-0 lg:text-left">

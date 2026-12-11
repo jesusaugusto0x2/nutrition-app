@@ -4,7 +4,16 @@ import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 /** Spec 42: left half of the desktop sign-in pages. */
-export function BrandPanel({ className }: { className?: string }) {
+export function BrandPanel({
+  title = t.auth.panelTitle,
+  subtitle = t.auth.panelSubtitle,
+  className,
+}: {
+  /** The invitation page speaks to the invitee (#93). */
+  title?: string;
+  subtitle?: string;
+  className?: string;
+}) {
   return (
     <aside
       className={cn(
@@ -20,10 +29,10 @@ export function BrandPanel({ className }: { className?: string }) {
       <Brand variant="inverted" subtitle={null} className="relative" />
       <div className="relative flex max-w-[520px] flex-col gap-4">
         <p className="m-0 font-heading text-[46px] leading-[1.1] font-medium text-balance">
-          {t.auth.panelTitle}
+          {title}
         </p>
         <p className="m-0 text-[19px] text-pretty text-primary-foreground-muted">
-          {t.auth.panelSubtitle}
+          {subtitle}
         </p>
       </div>
     </aside>

@@ -15,10 +15,17 @@ import { GOOGLE_SIGN_IN_PATH } from '../api';
  * cropped to the logo; the official SVG draws its gradient with
  * `foreignObject`, which an `<img>` does not render reliably.
  */
-export function GoogleButton({ className }: { className?: string }) {
+export function GoogleButton({
+  href = GOOGLE_SIGN_IN_PATH,
+  className,
+}: {
+  /** Another entry to the same flow, e.g. accepting an invitation (#93). */
+  href?: string;
+  className?: string;
+}) {
   return (
     <a
-      href={GOOGLE_SIGN_IN_PATH}
+      href={href}
       className={cn(
         buttonVariants({ variant: 'secondary', size: 'md', fullWidth: true }),
         'h-[58px]',
