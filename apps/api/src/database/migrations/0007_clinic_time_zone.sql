@@ -1,0 +1,1 @@
+ALTER TABLE "clinics" ADD COLUMN "time_zone" text DEFAULT 'America/Caracas' NOT NULL;
