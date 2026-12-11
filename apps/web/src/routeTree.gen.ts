@@ -24,6 +24,7 @@ import { Route as ClinicProximamenteRouteImport } from './routes/_clinic/proxima
 import { Route as LinkResetPasswordRouteImport } from './routes/_link/reset-password'
 import { Route as LinkVerifyEmailRouteImport } from './routes/_link/verify-email'
 import { Route as DevComponentsRouteImport } from './routes/dev/components'
+import { Route as InvitacionTokenRouteImport } from './routes/invitacion.$token'
 import { Route as ClinicPatientsIndexRouteImport } from './routes/_clinic/patients/index'
 import { Route as ClinicPatientsPatientIdRouteImport } from './routes/_clinic/patients/$patientId'
 import { Route as ClinicPatientsNewRouteImport } from './routes/_clinic/patients/new'
@@ -109,6 +110,11 @@ const LinkVerifyEmailRoute = LinkVerifyEmailRouteImport.update({
 const DevComponentsRoute = DevComponentsRouteImport.update({
   id: '/dev/components',
   path: '/dev/components',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitacionTokenRoute = InvitacionTokenRouteImport.update({
+  id: '/invitacion/$token',
+  path: '/invitacion/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClinicPatientsIndexRoute = ClinicPatientsIndexRouteImport.update({
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof LinkResetPasswordRoute
   '/verify-email': typeof LinkVerifyEmailRoute
   '/dev/components': typeof DevComponentsRoute
+  '/invitacion/$token': typeof InvitacionTokenRoute
   '/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
   '/patients/new': typeof ClinicPatientsNewRoute
   '/portal/cuenta': typeof PortalPortalCuentaRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof LinkResetPasswordRoute
   '/verify-email': typeof LinkVerifyEmailRoute
   '/dev/components': typeof DevComponentsRoute
+  '/invitacion/$token': typeof InvitacionTokenRoute
   '/patients/new': typeof ClinicPatientsNewRoute
   '/portal/cuenta': typeof PortalPortalCuentaRoute
   '/portal/elegir': typeof PortalPortalElegirRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/_link/reset-password': typeof LinkResetPasswordRoute
   '/_link/verify-email': typeof LinkVerifyEmailRoute
   '/dev/components': typeof DevComponentsRoute
+  '/invitacion/$token': typeof InvitacionTokenRoute
   '/_clinic/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
   '/_clinic/patients/new': typeof ClinicPatientsNewRoute
   '/_portal/portal/cuenta': typeof PortalPortalCuentaRoute
@@ -296,6 +305,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/dev/components'
+    | '/invitacion/$token'
     | '/patients/$patientId'
     | '/patients/new'
     | '/portal/cuenta'
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/dev/components'
+    | '/invitacion/$token'
     | '/patients/new'
     | '/portal/cuenta'
     | '/portal/elegir'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/_link/reset-password'
     | '/_link/verify-email'
     | '/dev/components'
+    | '/invitacion/$token'
     | '/_clinic/patients/$patientId'
     | '/_clinic/patients/new'
     | '/_portal/portal/cuenta'
@@ -381,6 +393,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   SinAccesoRoute: typeof SinAccesoRoute
   DevComponentsRoute: typeof DevComponentsRoute
+  InvitacionTokenRoute: typeof InvitacionTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -488,6 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/components'
       fullPath: '/dev/components'
       preLoaderRoute: typeof DevComponentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitacion/$token': {
+      id: '/invitacion/$token'
+      path: '/invitacion/$token'
+      fullPath: '/invitacion/$token'
+      preLoaderRoute: typeof InvitacionTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_clinic/patients/': {
@@ -700,6 +720,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   SinAccesoRoute: SinAccesoRoute,
   DevComponentsRoute: DevComponentsRoute,
+  InvitacionTokenRoute: InvitacionTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
