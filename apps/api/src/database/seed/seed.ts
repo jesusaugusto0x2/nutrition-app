@@ -296,6 +296,32 @@ async function seed(db: Database): Promise<void> {
     // A second clinic where the portal user is a patient herself, so the
     // portal shows several profiles and «Cambiar» locally (#96). No staff:
     // nobody signs in to it, and the grant has no inviter.
+    // An archived patient of the first clinic, with two old consultations:
+    // hidden from the list, search and home, shown only in «Archivados»
+    // (#130).
+    const [archived] = await tx
+      .insert(patients)
+      .values({
+        clinicId: SEED_CLINIC_ID,
+        firstName: 'Rosa',
+        lastName: 'Villalobos',
+        birthDate: '1979-02-14',
+        sex: 'female',
+        phone: null,
+        address: null,
+        archivedAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000),
+      })
+      .returning({ id: patients.id });
+    await tx.insert(consultations).values(
+      [81.2, 80.1].map((weightKg, visit) => ({
+        patientId: archived.id,
+        clinicId: SEED_CLINIC_ID,
+        date: daysAgo((1 - visit) * DAYS_BETWEEN_VISITS + 120),
+        weightKg,
+        heightM: 1.6,
+      })),
+    );
+
     await tx.insert(clinics).values({
       id: SEED_SECOND_CLINIC_ID,
       name: 'Centro Equilibrio',
@@ -348,7 +374,7 @@ async function main(): Promise<void> {
   try {
     await seed(db);
     console.log(
-      `Seed complete: 2 clinics, 1 owner, 1 portal user (2 profiles), ${PATIENTS.length + 1} patients.`,
+      `Seed complete: 2 clinics, 1 owner, 1 portal user (2 profiles), ${PATIENTS.length + 2} patients (1 archived).`,
     );
   } finally {
     await close();
