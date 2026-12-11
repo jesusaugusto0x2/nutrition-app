@@ -309,6 +309,18 @@ test's `DATABASE_URL` lost its `?sslmode=disable`. A failure in
 again with `pnpm db:generate`), and `ECONNREFUSED` means the container did not
 reach the Postgres service.
 
+### Flaky tests
+
+**A countdown spec shows one second less than expected** (e.g.
+«disponible en 14:31» instead of «14:32»). The spec let the fake clock follow
+real time (`vi.useFakeTimers({ shouldAdvanceTime: true })`), so on a loaded
+machine more than a second passed between the 429 and the assertion and the
+countdown's interval ticked. Specs that assert an exact countdown call
+`freezeClock()` from `apps/web/src/features/auth/testing.tsx`: it fakes only
+`Date`, `setInterval` and `clearInterval`, so the countdown moves only with
+`vi.advanceTimersByTime`, while `setTimeout` stays real and `findBy*` keeps
+working. Never fix it by raising a timeout.
+
 ### Pull requests with no result
 
 **`gh pr checks --watch` says "no checks reported" right after opening a PR.**
