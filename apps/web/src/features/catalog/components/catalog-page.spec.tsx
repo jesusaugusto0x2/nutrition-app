@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import { portalAccessCatalog } from '../sample-portal-access';
+import { portalInvitationCatalog } from '../sample-portal-invitation';
 import { catalog } from '../samples';
 import { CatalogPage } from './catalog-page';
 
@@ -14,6 +15,7 @@ import { CatalogPage } from './catalog-page';
 const sectionTitles = [
   ...Object.values(catalog.components),
   portalAccessCatalog.title,
+  portalInvitationCatalog.title,
 ];
 
 function renderCatalog() {
