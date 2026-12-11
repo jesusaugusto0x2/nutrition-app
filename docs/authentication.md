@@ -510,6 +510,7 @@ them. Each one only reads what the one before it set:
   | `/onboarding` | `/login?redirect=<path>` | home, if they have one   |
   | `_auth`       | stays                    | always the user's home   |
   | `_link`       | stays                    | stays                    |
+  | `/invitacion` | stays                    | stays                    |
   | `/`           | `/login`                 | always the user's home   |
 
   The home comes from `homePath`: `/patients` with a membership, otherwise
@@ -529,6 +530,10 @@ them. Each one only reads what the one before it set:
 - **Pages reached from an emailed link** (`/verify-email`, `/reset-password`)
   are in `_link`, which has no guard: `_auth` would send a signed-in user home
   and drop the token unused (see "Web app: emailed-link pages").
+- **The portal invitation page** (`/invitacion/$token`, #93) has no guard
+  either: a signed-out invitee stays to create the access, and a signed-in
+  user stays to accept or to see the link is for another email
+  ([portal.md](portal.md), «Accept invitation pages»).
 - **`redirect` is validated by `safeRedirectPath`,** which parses with the
   WHATWG URL algorithm instead of matching characters, because browsers read
   `/\evil.com` as `//evil.com` and strip tabs and newlines. `/login` reads it

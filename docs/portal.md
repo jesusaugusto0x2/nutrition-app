@@ -5,9 +5,10 @@ by invitation from the patient's profile. This is the reference for the Portal
 epic (#74). Every ticket of the epic fills in its own section in the same pull
 request as the change.
 
-**Status: in progress (#74).** What is built is described per section; the
-epic is done when every ticket is closed and this doc matches what runs in
-production.
+**Status: built (#74).** Every ticket of the epic is implemented; each
+section describes what runs. The epic closes once #93 is merged and the
+production flow is checked end to end (invite, copy the link, accept with
+Google). Real email delivery stays off until Resend (#42), see D2.
 
 Domain terms and layout: [CLAUDE.md](../CLAUDE.md). The visual reference is
 the design canvas «Consultorio de nutrición · Diseño webapp» (screens
@@ -109,7 +110,7 @@ new invitation first closes the patient's open one if it already expired
 
 ### Accepting an invitation (#132)
 
-**Status: implemented (API).** The web pages are #93.
+**Status: implemented.** The web pages are «Accept invitation pages (#93)» below.
 
 **Where it lives.** The routes are under `/api/auth/portal-invitations`, not
 `/api/portal`: like signing in, accepting comes before any portal access
@@ -456,6 +457,57 @@ child. Design: `Perfiles-elegir-*`, `Perfiles-cambiar-*`,
   herself in «Centro Equilibrio» (a second clinic with no staff), so
   `pnpm db:seed` gives two profiles: the chooser on first sign-in, then
   «Cambiar».
+
+## Accept invitation pages (#93)
+
+**Status: implemented.** The page the invitation link opens:
+`/invitacion/$token` (`routes/invitacion.$token.tsx`, components in
+`features/portal-invitation/`).
+
+- **Outside `_auth` and `_link`, with no guard.** A signed-out visitor must
+  not be sent to the login page, and a signed-in staff or portal user must
+  stay to accept, or to learn the link is for another email. The loader only
+  prefetches the auth config, `me` and the lookup into the Query cache.
+- **The token stays in the path.** Unlike the emailed `?token=` links it is
+  not removed from the address bar: the API sends Google sign-ins back to
+  `/invitacion/<token>`, and a reload must keep working. It is the
+  credential, so it is never logged; the lookup query is keyed by it and is
+  dropped with the rest of the cache on sign-out.
+- **What the page shows**, decided in `InvitationPage`:
+
+  | Situation                               | Screen (design)                                                                                                                                                          |
+  | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | pending, signed out                     | inviter and clinic, locked email, benefits (self or guardian copy), «Continuar con Google», name + password form when `emailAuthEnabled` (`Invitacion-*`)                |
+  | `?error=google-email` / `?error=google` | the same, with the inline error (`Invitacion-google-error`)                                                                                                              |
+  | password accepted (202)                 | `CheckEmail` with the invited email and no «wrong email» action: the account starts unverified, the user signs in from the verification email                            |
+  | signed in, same email                   | «Ya tienes una cuenta con …» + «Aceptar invitación» (`Invitacion-cuenta-existente`), then «Agregamos un perfil nuevo» with links to that profile and to `/portal/elegir` |
+  | signed in, another email                | «Esta invitación es para …» + «Cerrar sesión y continuar», which signs out and stays here (`Invitacion-otro-email`); nothing is accepted                                 |
+  | `expired` / `invalid` / `used`          | `Invitacion-vencida`, `Invitacion-invalida`, `Invitacion-usada`; none offers to request a link alone                                                                     |
+
+- **Never reveals whether an email has an account.** Signed out, every
+  invitee sees the same form; «Ya tienes una cuenta» appears only to someone
+  already signed in with that email. The password path answers 202 either
+  way (#132).
+- **Emails compared normalized** (`normalizeEmail`) on both sides.
+- **An accept attempt that finds the link closed** (410, 409, 404) shows the
+  matching closed state; a 400 `COMPROMISED_PASSWORD` or a 429 stays on the
+  form with the sign-up alerts. After a signed-in accept, `me` is removed so
+  the portal and `homePath()` see the new grant.
+- **Email-promising copy follows `emailAuthEnabled`.** Off (production for
+  now, D2): Google only, and the closed states do not promise an email.
+- **«¿Ya tienes cuenta? Inicia sesión»** goes to `/login?redirect=` back to
+  the invitation, where the signed-in path takes over.
+- **The design says «Hola, Laura»**: the lookup has the patient's first name,
+  which is the invitee only for a self invitation; a guardian reads «Hola».
+- **The name field** is not in the design: every account needs a name (#132).
+- `BrandPanel` and `AuthLayout` take the panel text, so the desktop panel
+  says «Tu progreso, a la vista.» (or the guardian version) here.
+- Tests: `invitation-page.spec.tsx` covers every state and accept path with
+  every request stubbed; the states are at `/dev/components#portal-invitation`.
+
+**Check it locally:** `pnpm db:seed`, sign in as `owner@example.com`, open a
+patient without portal access, «Invitar al portal», copy the link, sign out
+(or use a private window) and open it.
 
 ## FAQ
 
