@@ -238,6 +238,12 @@ export const es = {
     today: 'Hoy',
     notFound: 'Consulta no encontrada',
     saveFailed: 'No pudimos guardar la consulta. Inténtalo de nuevo.',
+    delete: 'Eliminar consulta',
+    deleteTitle: (date: string) => `¿Eliminar la consulta del ${date}?`,
+    deleteDescription:
+      'Dejará de aparecer en la ficha, en Control de medidas y en Inicio, y la evolución del peso se calculará sin ella.',
+    deleted: 'Consulta eliminada',
+    deleteFailed: 'No pudimos eliminar la consulta. Inténtalo de nuevo.',
   },
   /** Control de medidas tab (§9.5). */
   nutritionHistory: {

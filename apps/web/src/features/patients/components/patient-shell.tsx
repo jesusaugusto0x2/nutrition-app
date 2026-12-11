@@ -41,7 +41,9 @@ export function PatientShell({
       ? t.patients.form.created
       : state.notice === 'consultation-saved'
         ? t.consultations.saved
-        : null;
+        : state.notice === 'consultation-deleted'
+          ? t.consultations.deleted
+          : null;
 
   const details = [
     [t.patients.birthDate, formatDate(patient.birthDate)],
