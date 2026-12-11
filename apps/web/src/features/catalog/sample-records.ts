@@ -16,6 +16,7 @@ export const samplePatient: Patient = {
   sex: 'female',
   phone: '0414-555-0132',
   address: null,
+  archivedAt: null,
   ...timestamps,
 };
 

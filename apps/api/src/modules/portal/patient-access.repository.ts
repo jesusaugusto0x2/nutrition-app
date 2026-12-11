@@ -35,11 +35,17 @@ export interface PatientAccessRow {
 const inviter = alias(users, 'inviter');
 
 // A grant counts only while it is not revoked and its patient is not
-// soft-deleted. Every lookup below that serves access uses this condition.
+// soft-deleted. The clinic's list of a patient's grants uses this condition.
 const isActive = and(
   isNull(patientAccess.revokedAt),
   isNull(patients.deletedAt),
 );
+
+// What the portal serves: active grants whose patient is not archived
+// either. Archiving keeps the grant, so restoring brings the profile back
+// without a new invitation; meanwhile the portal treats the patient as
+// missing.
+const isVisibleInPortal = and(isActive, isNull(patients.archivedAt));
 
 /**
  * Data access for portal grants. Portal lookups go by user, not by clinic: a
@@ -50,7 +56,7 @@ const isActive = and(
 export class PatientAccessRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  /** The user's active grants, oldest first. */
+  /** The user's active grants of patients not archived, oldest first. */
   findGrantsByUser(userId: string): Promise<PortalGrant[]> {
     return this.db
       .select({
@@ -60,7 +66,7 @@ export class PatientAccessRepository {
       })
       .from(patientAccess)
       .innerJoin(patients, eq(patients.id, patientAccess.patientId))
-      .where(and(eq(patientAccess.userId, userId), isActive))
+      .where(and(eq(patientAccess.userId, userId), isVisibleInPortal))
       .orderBy(asc(patientAccess.createdAt), asc(patientAccess.id));
   }
 
@@ -77,7 +83,7 @@ export class PatientAccessRepository {
       })
       .from(patientAccess)
       .innerJoin(patients, eq(patients.id, patientAccess.patientId))
-      .where(and(eq(patientAccess.userId, userId), isActive))
+      .where(and(eq(patientAccess.userId, userId), isVisibleInPortal))
       .orderBy(asc(patientAccess.createdAt), asc(patientAccess.id));
   }
 
@@ -114,7 +120,7 @@ export class PatientAccessRepository {
     return row !== undefined;
   }
 
-  /** The user's active grants as portal profiles, oldest first. */
+  /** The user's portal profiles (see `findGrantsByUser`), oldest first. */
   findProfilesByUser(userId: string): Promise<PortalProfile[]> {
     return this.db
       .select({
@@ -130,7 +136,7 @@ export class PatientAccessRepository {
       .innerJoin(patients, eq(patients.id, patientAccess.patientId))
       .innerJoin(clinics, eq(clinics.id, patients.clinicId))
       .leftJoin(inviter, eq(inviter.id, patientAccess.invitedByUserId))
-      .where(and(eq(patientAccess.userId, userId), isActive))
+      .where(and(eq(patientAccess.userId, userId), isVisibleInPortal))
       .orderBy(asc(patientAccess.createdAt), asc(patientAccess.id));
   }
 

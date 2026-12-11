@@ -64,7 +64,19 @@ describe('updatePatientSchema', () => {
 
 describe('patientListQuerySchema', () => {
   it('defaults the sort to recent', () => {
-    expect(patientListQuerySchema.parse({})).toEqual({ sort: 'recent' });
+    expect(patientListQuerySchema.parse({})).toEqual({
+      sort: 'recent',
+      status: 'active',
+    });
+  });
+
+  it('accepts the archived status and rejects an unknown one', () => {
+    expect(patientListQuerySchema.parse({ status: 'archived' }).status).toBe(
+      'archived',
+    );
+    expect(
+      patientListQuerySchema.safeParse({ status: 'deleted' }).success,
+    ).toBe(false);
   });
 
   it('rejects an unknown sort and a blank search', () => {
@@ -84,6 +96,7 @@ describe('patientListItemSchema', () => {
     sex: 'female',
     phone: null,
     address: null,
+    archivedAt: null,
     createdAt: '2026-01-01T10:00:00.000Z',
     updatedAt: '2026-01-02T10:00:00.000Z',
   };

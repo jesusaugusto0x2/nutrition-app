@@ -7,7 +7,12 @@ import { AppModule } from '../../app.module';
 import { APP_CONFIG, type AppConfig } from '../../config/app-config';
 import type { DatabaseConnection } from '../../database/client';
 import { DATABASE_CONNECTION } from '../../database/database.tokens';
-import { patientAccess, portalInvitations, users } from '../../database/schema';
+import {
+  patientAccess,
+  patients,
+  portalInvitations,
+  users,
+} from '../../database/schema';
 import {
   insertClinic,
   insertPatient,
@@ -418,6 +423,25 @@ describe('PortalInvitationsAuthController', () => {
         }),
       ]);
       expect((await invitationOf(token)).acceptedAt).toBeInstanceOf(Date);
+    });
+
+    it('refuses an invitation of an archived patient and grants nothing', async () => {
+      const user = await insertUser(connection.db, {
+        email: 'archived.guardian@example.com',
+        emailVerifiedAt: new Date(),
+      });
+      const { token, patient } = await invite('archived.guardian@example.com');
+      await connection.db
+        .update(patients)
+        .set({ archivedAt: new Date() })
+        .where(eq(patients.id, patient.id));
+
+      const response = await accept(token, await signedIn(user.id));
+
+      expect(response.status).toBe(404);
+      await expect(errorCode(response)).resolves.toBe('INVITATION_INVALID');
+      expect(await grants(user.id, patient.id)).toEqual([]);
+      expect((await invitationOf(token)).acceptedAt).toBeNull();
     });
 
     it('works for a staff account too (a nutritionist who is also a patient)', async () => {
