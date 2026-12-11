@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   idSchema,
   isoDateSchema,
+  isoDateTimeSchema,
   notInFutureDateSchema,
   optionalTextSchema,
   timestampsSchema,
@@ -25,6 +26,12 @@ export const patientSchema = z
     sex: patientSexSchema,
     phone: z.string().nullable(),
     address: z.string().nullable(),
+    /**
+     * When the patient was archived, or null while active. An archived
+     * patient is hidden from the list, search, home and portal, and can be
+     * restored.
+     */
+    archivedAt: isoDateTimeSchema.nullable(),
   })
   .extend(timestampsSchema.shape);
 
@@ -46,10 +53,17 @@ export const updatePatientSchema = createPatientSchema
 /** Sort orders of the clinic patient list. */
 export const patientListSortSchema = z.enum(['recent', 'name']);
 
+/**
+ * Which patients the list shows: `active` (the default, everyday list) or
+ * `archived` (the «Archivados» view, where they can be restored).
+ */
+export const patientListStatusSchema = z.enum(['active', 'archived']);
+
 /** Query parameters of `GET /api/clinic/patients`. */
 export const patientListQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
   sort: patientListSortSchema.default('recent'),
+  status: patientListStatusSchema.default('active'),
 });
 
 /**
@@ -70,5 +84,6 @@ export type Patient = z.infer<typeof patientSchema>;
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
 export type PatientListSort = z.infer<typeof patientListSortSchema>;
+export type PatientListStatus = z.infer<typeof patientListStatusSchema>;
 export type PatientListQuery = z.infer<typeof patientListQuerySchema>;
 export type PatientListItem = z.infer<typeof patientListItemSchema>;
