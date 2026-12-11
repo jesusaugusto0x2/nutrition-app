@@ -2,8 +2,10 @@ import type { Consultation } from '@nutri/schemas';
 import { todayIsoDate } from '@nutri/schemas';
 import { diffConsultations } from '@nutri/utils';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { TrashIcon } from 'lucide-react';
 import { type ChangeEvent, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { FormAlert } from '@/components/ui/notice';
@@ -16,7 +18,11 @@ import {
   type Quantity,
 } from '@/lib/format';
 import { parseDecimalInput } from '@/lib/parse';
-import { useCreateConsultation, useUpdateConsultation } from '../api';
+import {
+  useCreateConsultation,
+  useDeleteConsultation,
+  useUpdateConsultation,
+} from '../api';
 import {
   type ConsultationFormDraft,
   consultationFormDraftFrom,
@@ -38,7 +44,8 @@ interface ConsultationFormProps {
  * New and edit consultation (spec §9.4): date defaults to today, every
  * measure shows the previous value and a live diff while typing, and saving
  * stays disabled until at least the weight is filled. Both modes navigate
- * back to the profile with the saved notice.
+ * back to the profile with the saved notice. Edit mode also offers
+ * «Eliminar consulta» behind a confirmation.
  */
 export function ConsultationForm({
   patientId,
@@ -52,7 +59,13 @@ export function ConsultationForm({
     patientId,
     consultation?.id ?? '',
   );
+  const deleteConsultation = useDeleteConsultation(
+    patientId,
+    consultation?.id ?? '',
+  );
   const [failure, setFailure] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const [draft, setDraft] = useState<ConsultationFormDraft>(() =>
     consultation
       ? consultationFormDraftFrom(consultation)
@@ -127,6 +140,22 @@ export function ConsultationForm({
       });
     } catch {
       setFailure(t.consultations.saveFailed);
+    }
+  };
+
+  const onDelete = async () => {
+    setDeleteFailed(false);
+    try {
+      // Resolves after the refetches, so the profile opens without it.
+      await deleteConsultation.mutateAsync();
+      void navigate({
+        to: '/patients/$patientId',
+        params: { patientId },
+        state: { notice: 'consultation-deleted' },
+      });
+    } catch {
+      setConfirmingDelete(false);
+      setDeleteFailed(true);
     }
   };
 
@@ -258,6 +287,37 @@ export function ConsultationForm({
           </p>
         )}
       </div>
+
+      {consultation && (
+        <div className="flex flex-col gap-3 border-t pt-6">
+          {deleteFailed && (
+            <FormAlert title={t.common.errorTitle}>
+              {t.consultations.deleteFailed}
+            </FormAlert>
+          )}
+          <div>
+            <Button
+              variant="danger"
+              size="lg"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <TrashIcon aria-hidden />
+              {t.consultations.delete}
+            </Button>
+          </div>
+          <ConfirmDialog
+            open={confirmingDelete}
+            onOpenChange={setConfirmingDelete}
+            title={t.consultations.deleteTitle(formatDate(consultation.date))}
+            confirmLabel={t.consultations.delete}
+            cancelLabel={t.consultations.cancel}
+            busy={deleteConsultation.isPending}
+            onConfirm={() => void onDelete()}
+          >
+            {t.consultations.deleteDescription}
+          </ConfirmDialog>
+        </div>
+      )}
     </form>
   );
 }

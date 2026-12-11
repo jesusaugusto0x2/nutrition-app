@@ -1,6 +1,6 @@
 import type { AuthMe, Consultation, Patient } from '@nutri/schemas';
 import { todayIsoDate } from '@nutri/schemas';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { t } from '@/i18n';
 import { formatDate, formatSignedQuantity } from '@/lib/format';
 import { apiError, json, openApp } from '../../auth/testing';
@@ -76,10 +76,12 @@ function stubConsultationsApi({
   list = [older],
   post,
   patch,
+  remove,
 }: {
   list?: Consultation[];
   post?: () => Response;
   patch?: () => Response;
+  remove?: () => Response;
 } = {}) {
   const currentList = [...list];
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
@@ -118,6 +120,14 @@ function stubConsultationsApi({
         currentList[index] = { ...currentList[index], ...body };
         return json(200, currentList[index]);
       }
+      if (path.startsWith(consultationsPath) && method === 'DELETE') {
+        if (remove) return remove();
+        const id = path.slice(`${consultationsPath}/`.length);
+        const index = currentList.findIndex((c) => c.id === id);
+        if (index === -1) return json(404, apiError(404, 'NOT_FOUND'));
+        currentList.splice(index, 1);
+        return new Response(null, { status: 204 });
+      }
       return null;
     })();
     return respond
@@ -147,6 +157,25 @@ const waistField = () => screen.getByLabelText(t.consultations.waist);
 const notesField = () => screen.getByLabelText(t.consultations.notes);
 const saveButton = () =>
   screen.getByRole('button', { name: t.consultations.saveConsultation });
+const deleteButton = () =>
+  screen.getByRole('button', { name: t.consultations.delete });
+
+function deleteCalls(fetchMock: ReturnType<typeof stubConsultationsApi>) {
+  return fetchMock.mock.calls
+    .map((call) => call as unknown as [string, RequestInit | undefined])
+    .filter(([, init]) => init?.method === 'DELETE')
+    .map(([path]) => path);
+}
+
+async function openDeleteDialog() {
+  await screen.findByRole('heading', {
+    name: t.consultations.editOf(formatDate(newer.date)),
+  });
+  fireEvent.click(deleteButton());
+  return screen.findByRole('dialog', {
+    name: t.consultations.deleteTitle(formatDate(newer.date)),
+  });
+}
 
 function type(field: HTMLElement, value: string) {
   fireEvent.change(field, { target: { value } });
@@ -287,6 +316,87 @@ describe('ConsultationForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       t.consultations.saveFailed,
     );
+  });
+
+  it('offers no delete while creating', async () => {
+    stubConsultationsApi();
+    openApp(`/patients/${patient.id}/nueva-consulta`);
+    await screen.findByRole('heading', {
+      name: t.consultations.newConsultation,
+    });
+
+    expect(
+      screen.queryByRole('button', { name: t.consultations.delete }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('deletes a consultation after confirming and lands on the profile', async () => {
+    const fetchMock = stubConsultationsApi({ list: [newer, older] });
+    openApp(`/patients/${patient.id}/consultas/${newer.id}/editar`);
+
+    const dialog = await openDeleteDialog();
+    expect(dialog).toHaveTextContent(t.consultations.deleteDescription);
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: t.consultations.delete }),
+    );
+
+    expect(
+      await screen.findByText(t.consultations.deleted),
+    ).toBeInTheDocument();
+    expect(deleteCalls(fetchMock)).toEqual([
+      `/api/clinic/patients/${patient.id}/consultations/${newer.id}`,
+    ]);
+    // The profile refetched: only the older consultation is left.
+    const section = screen
+      .getByRole('heading', { name: t.consultations.listTitle })
+      .closest('section') as HTMLElement;
+    const items = within(section).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent(formatDate(older.date));
+    expect(section).not.toHaveTextContent(formatDate(newer.date));
+  });
+
+  it('closes the confirmation on cancel without deleting', async () => {
+    const fetchMock = stubConsultationsApi({ list: [newer, older] });
+    openApp(`/patients/${patient.id}/consultas/${newer.id}/editar`);
+
+    const dialog = await openDeleteDialog();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: t.consultations.cancel }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(deleteCalls(fetchMock)).toEqual([]);
+    expect(
+      screen.getByRole('heading', {
+        name: t.consultations.editOf(formatDate(newer.date)),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('stays on the form with an alert when the delete fails', async () => {
+    stubConsultationsApi({
+      list: [newer, older],
+      remove: () => json(500, apiError(500, 'INTERNAL_ERROR')),
+    });
+    openApp(`/patients/${patient.id}/consultas/${newer.id}/editar`);
+
+    const dialog = await openDeleteDialog();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: t.consultations.delete }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      t.consultations.deleteFailed,
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: t.consultations.editOf(formatDate(newer.date)),
+      }),
+    ).toBeInTheDocument();
   });
 
   it('answers not found for a consultation outside the list', async () => {

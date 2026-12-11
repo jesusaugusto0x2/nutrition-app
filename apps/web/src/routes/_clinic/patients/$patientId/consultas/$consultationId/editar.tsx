@@ -2,6 +2,7 @@ import type { Consultation } from '@nutri/schemas';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
+import { useState } from 'react';
 import { NotFoundState } from '@/components/not-found-state';
 import { consultationsQueryOptions } from '@/features/consultations/api';
 import { ConsultationForm } from '@/features/consultations/components/consultation-form';
@@ -50,12 +51,38 @@ export const Route = createFileRoute(
 
 function EditarConsultaPage() {
   const { patientId, consultationId } = Route.useParams();
+  // A fresh page per consultation, so the snapshot below never carries over.
+  return (
+    <EditarConsulta
+      key={consultationId}
+      patientId={patientId}
+      consultationId={consultationId}
+    />
+  );
+}
+
+function EditarConsulta({
+  patientId,
+  consultationId,
+}: {
+  patientId: string;
+  consultationId: string;
+}) {
   const { data: patient } = useSuspenseQuery(patientQueryOptions(patientId));
   const { data: consultations } = useSuspenseQuery(
     consultationsQueryOptions(patientId),
   );
-  const index = consultations.findIndex((c) => c.id === consultationId);
-  const consultation = consultations[index] as Consultation;
+  // The records as the page opened: after «Eliminar consulta» the list
+  // refetches without this one before the page navigates away, and the form
+  // must keep rendering until then. The loader guarantees it is in the list.
+  const [{ consultation, previous }] = useState(() => {
+    const index = consultations.findIndex((c) => c.id === consultationId);
+    return {
+      consultation: consultations[index] as Consultation,
+      // Most recent first: the previous one is the next in the list.
+      previous: consultations[index + 1],
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -74,8 +101,7 @@ function EditarConsultaPage() {
         <ConsultationForm
           patientId={patientId}
           consultation={consultation}
-          // Most recent first: the previous one is the next in the list.
-          previous={consultations[index + 1]}
+          previous={previous}
         />
       </div>
     </div>
