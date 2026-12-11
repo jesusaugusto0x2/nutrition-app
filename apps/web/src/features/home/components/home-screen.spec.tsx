@@ -81,6 +81,7 @@ function listItem(): PatientListItem {
     ...laura,
     phone: null,
     address: null,
+    archivedAt: null,
     createdAt: '2026-01-01T10:00:00.000Z',
     updatedAt: '2026-01-01T10:00:00.000Z',
     lastConsultation: { date: '2026-06-02', weightKg: 66.9 },
