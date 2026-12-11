@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   idSchema,
   isoDateSchema,
-  notInFutureDateSchema,
+  notInFutureAnywhereDateSchema,
   optionalTextSchema,
   timestampsSchema,
 } from './common.js';
@@ -31,7 +31,7 @@ export const patientSchema = z
 export const createPatientSchema = z.object({
   firstName: nameSchema,
   lastName: nameSchema,
-  birthDate: notInFutureDateSchema,
+  birthDate: notInFutureAnywhereDateSchema,
   sex: patientSexSchema,
   phone: optionalTextSchema(PATIENT_PHONE_MAX_LENGTH),
   address: optionalTextSchema(PATIENT_ADDRESS_MAX_LENGTH),

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   idSchema,
   isoDateSchema,
-  notInFutureDateSchema,
+  notInFutureAnywhereDateSchema,
   optionalTextSchema,
   timestampsSchema,
 } from './common.js';
@@ -29,7 +29,7 @@ export const consultationSchema = z
   .extend(timestampsSchema.shape);
 
 export const createConsultationSchema = z.object({
-  date: notInFutureDateSchema,
+  date: notInFutureAnywhereDateSchema,
   weightKg: weightKgSchema,
   heightM: heightMSchema.nullable().optional(),
   armCm: centimetersSchema.nullable().optional(),
