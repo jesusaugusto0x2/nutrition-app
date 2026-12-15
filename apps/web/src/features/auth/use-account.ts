@@ -8,10 +8,14 @@ import type { AccountPanelProps } from './components/account-panel';
  * signing out: `endSession` marks the user signed out before the layout
  * unmounts, and the panel then renders nothing. `hasPortalProfiles` says
  * whether the account can open the portal (for «Mi portal» in the staff
- * app).
+ * app), and `clinicName` names the clinic it works in, if any.
  */
 export function useAccount():
-  (AccountPanelProps & { hasPortalProfiles: boolean }) | null {
+  | (Omit<AccountPanelProps, 'clinicName'> & {
+      hasPortalProfiles: boolean;
+      clinicName: string | undefined;
+    })
+  | null {
   const { data: me } = useQuery(meQueryOptions());
   const signOut = useSignOut();
 
@@ -25,5 +29,6 @@ export function useAccount():
     signingOut: signOut.isPending,
     failed: signOut.isError,
     hasPortalProfiles: me.patientAccess.length > 0,
+    clinicName: me.memberships[0]?.clinicName,
   };
 }

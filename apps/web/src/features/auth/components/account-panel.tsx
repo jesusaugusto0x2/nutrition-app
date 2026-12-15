@@ -1,5 +1,10 @@
-import { Link } from '@tanstack/react-router';
-import { LogOutIcon, SmartphoneIcon } from 'lucide-react';
+import { Link, type LinkProps } from '@tanstack/react-router';
+import {
+  Building2Icon,
+  LogOutIcon,
+  type LucideIcon,
+  SmartphoneIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -17,21 +22,41 @@ export interface AccountPanelProps {
    * reach their own portal from the clinic app.
    */
   portalLink?: boolean;
+  /** «Consultorio»: the settings of the clinic the user works in. */
+  clinicName?: string;
+  /** After following a link, e.g. to close the menu the panel is in. */
+  onNavigate?: () => void;
   className?: string;
 }
 
-/** «Mi portal · Tu progreso como paciente». */
-function MyPortalLink() {
+/** A destination of the account, with a line saying what is there. */
+function AccountLink({
+  to,
+  icon: Icon,
+  label,
+  hint,
+  onNavigate,
+}: {
+  to: LinkProps['to'];
+  icon: LucideIcon;
+  label: string;
+  hint: string;
+  onNavigate?: () => void;
+}) {
   return (
     <Link
-      to="/portal"
-      className="-ml-1 flex min-h-touch items-center gap-2.5 rounded-nav px-1 text-foreground no-underline hover:text-primary"
+      to={to}
+      onClick={onNavigate}
+      className="group -mx-2 flex min-h-touch items-center gap-2.5 rounded-nav px-2 py-1 text-foreground no-underline hover:text-primary aria-[current=page]:bg-primary-soft"
     >
-      <SmartphoneIcon aria-hidden className="size-5 text-muted-foreground" />
-      <span className="flex flex-col leading-tight">
-        <span className="text-meta font-bold">{t.portal.myPortal.label}</span>
-        <span className="text-sm text-muted-foreground">
-          {t.portal.myPortal.hint}
+      <Icon
+        aria-hidden
+        className="size-5 flex-none text-muted-foreground group-aria-[current=page]:text-primary"
+      />
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="text-meta font-bold">{label}</span>
+        <span className="text-sm break-words text-muted-foreground">
+          {hint}
         </span>
       </span>
     </Link>
@@ -49,13 +74,32 @@ export function AccountPanel({
   signingOut = false,
   failed = false,
   portalLink = false,
+  clinicName,
+  onNavigate,
   className,
 }: AccountPanelProps) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
       <span className="text-meta font-bold break-words">{name}</span>
       <span className="text-sm break-all text-muted-foreground">{email}</span>
-      {portalLink && <MyPortalLink />}
+      {clinicName && (
+        <AccountLink
+          to="/consultorio"
+          icon={Building2Icon}
+          label={t.account.clinic}
+          hint={t.account.clinicHint(clinicName)}
+          onNavigate={onNavigate}
+        />
+      )}
+      {portalLink && (
+        <AccountLink
+          to="/portal"
+          icon={SmartphoneIcon}
+          label={t.portal.myPortal.label}
+          hint={t.portal.myPortal.hint}
+          onNavigate={onNavigate}
+        />
+      )}
       <Button
         variant="text"
         onClick={onSignOut}

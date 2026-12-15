@@ -23,7 +23,7 @@ function ClinicLayout() {
     <div className="flex min-h-dvh flex-wrap">
       <Sidebar
         comingSoonTo="/proximamente"
-        account={<SidebarAccount portalLink />}
+        account={<SidebarAccount staff />}
         className="hidden md:flex md:flex-[1_1_var(--spacing-sidebar)]"
       />
       <div className="flex min-w-0 flex-[999_1_560px] flex-col">
@@ -32,10 +32,7 @@ function ClinicLayout() {
             <Outlet />
           </div>
         </main>
-        <BottomNav
-          account={<BottomNavAccount portalLink />}
-          className="md:hidden"
-        />
+        <BottomNav account={<BottomNavAccount staff />} className="md:hidden" />
       </div>
     </div>
   );

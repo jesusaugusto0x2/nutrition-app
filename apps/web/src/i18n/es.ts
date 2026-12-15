@@ -48,6 +48,66 @@ export const es = {
     signOut: 'Cerrar sesión',
     // Neutral wording: the staff app says «usted» and the portal «tú».
     signOutFailed: 'No se pudo cerrar la sesión: sigue abierta.',
+    clinic: 'Consultorio',
+    clinicHint: (clinicName: string) => `${clinicName} · zona horaria`,
+  },
+  clinicSettings: {
+    title: 'Consultorio',
+    subtitle: (clinicName: string) => `Ajustes de ${clinicName}`,
+    data: 'Datos del consultorio',
+    name: 'Nombre',
+    timeZone: 'Zona horaria',
+    // Around the time and the date, which are bold.
+    now: { before: 'Ahora son las', between: 'del' },
+    purpose:
+      'Define qué día es «hoy» para todo el equipo: qué consultas aparecen en «Consultas de hoy» y qué fechas cuentan como futuras.',
+    origin:
+      'Al crear el consultorio se asigna sola, según el dispositivo que se use.',
+    ownerOnly: 'Solo la dueña del consultorio puede cambiar la zona horaria.',
+    change: 'Cambiar zona horaria',
+    saved: 'Zona horaria guardada',
+    savedHint: (city: string) =>
+      `«Hoy» ahora sigue la hora de ${city} para todo el equipo.`,
+    picker: {
+      title: 'Elegir zona horaria',
+      close: 'Cerrar',
+      search: 'Buscar ciudad o país',
+      placeholder: 'Por ejemplo: Bogota, Mexico, España',
+      list: 'Zonas horarias',
+      count: (count: number) => `${count} zonas · la marcada es la actual`,
+      searchHint: 'La búsqueda no distingue tildes ni mayúsculas.',
+      results: (count: number) =>
+        count === 1 ? '1 resultado' : `${count} resultados`,
+      groups: {
+        nearby: 'Latinoamérica y España',
+        world: 'Resto del mundo · A–Z',
+      },
+      otherDay: (date: string) => ` · ${date}`,
+      noneTitle: (query: string) => `No encontramos «${query}»`,
+      noneHint:
+        'Prueba con la ciudad principal de tu país o con el nombre del país, por ejemplo «Venezuela».',
+      clear: 'Borrar búsqueda',
+      confirmHint:
+        'Al elegir una zona te pediremos confirmar antes de guardar.',
+    },
+    confirm: {
+      title: (zone: string) => `¿Cambiar la zona horaria a ${zone}?`,
+      // «todo el equipo» and the time are bold.
+      effect: (city: string) => `«Hoy» pasará a ser el día en ${city} para`,
+      wholeTeam: 'todo el equipo',
+      nowThere: 'Allí ahora son las',
+      now: (time: string, date: string) => `${time} del ${date}`,
+      scope:
+        'Cambian «Consultas de hoy» y qué fechas cuentan como futuras. Las consultas ya guardadas no cambian.',
+      to: 'cambia a',
+      action: 'Cambiar zona horaria',
+      saving: 'Guardando…',
+      cancel: 'Cancelar',
+      retry: 'Reintentar',
+      failedTitle: 'No pudimos guardar el cambio.',
+      failed: (zone: string) =>
+        `La zona sigue siendo ${zone}. Revisa tu conexión e inténtalo de nuevo.`,
+    },
   },
   comingSoon: {
     title: 'Próximamente',
