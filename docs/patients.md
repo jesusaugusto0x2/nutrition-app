@@ -647,8 +647,8 @@ stored hour, and a type that is derived, never stored.
   la lista»). Consequence: after a 15:00 visit and an older one saved without
   an hour on the same day, the one without an hour is the latest. Adding its
   hour fixes it.
-- **Pre-filled with «now» in the clinic's zone** (`momentIn`, over
-  `timeOfDayIn` in `@nutri/utils`), never the device's. It is only true for
+- **Pre-filled with «now» in the clinic's zone** (`clockIn` in
+  `lib/time-zone.ts`), never the device's. It is only true for
   today, so while the user has not typed an hour it follows the date: another
   date empties it, and «Hoy» offers the hour of that click. A typed or
   cleared hour is never touched again.

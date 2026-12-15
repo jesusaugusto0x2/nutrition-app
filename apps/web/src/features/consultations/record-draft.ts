@@ -7,7 +7,7 @@ import {
   parseHeightInput,
   parseTimeInput,
 } from '@/lib/parse';
-import type { ClinicMoment } from '@/lib/time-zone';
+import type { ZoneClock } from '@/lib/time-zone';
 import type { MeasureKey } from './measurements';
 
 /** Text typed while correcting a record, one entry per editable field. */
@@ -93,7 +93,7 @@ export interface ConsultationFormValues {
 
 /** Draft for a new consultation at `now`, the clinic's date and hour. */
 export function emptyConsultationFormDraft(
-  now: ClinicMoment,
+  now: Pick<ZoneClock, 'date' | 'time'>,
 ): ConsultationFormDraft {
   return {
     date: formatDate(now.date),

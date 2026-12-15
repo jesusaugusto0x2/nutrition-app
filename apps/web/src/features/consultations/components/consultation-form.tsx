@@ -19,7 +19,7 @@ import {
   type Quantity,
 } from '@/lib/format';
 import { parseDateInput, parseDecimalInput, parseTimeInput } from '@/lib/parse';
-import { momentIn, todayIn } from '@/lib/time-zone';
+import { clockIn, todayIn } from '@/lib/time-zone';
 import {
   useCreateConsultation,
   useDeleteConsultation,
@@ -74,7 +74,7 @@ export function ConsultationForm({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   // The moment offered as the date and hour of a new consultation.
-  const [now, setNow] = useState(() => momentIn(timeZone));
+  const [now, setNow] = useState(() => clockIn(timeZone));
   const [typed, setTyped] = useState<ConsultationFormDraft>(() =>
     consultation
       ? consultationFormDraftFrom(consultation)
@@ -100,7 +100,7 @@ export function ConsultationForm({
   };
 
   const resetToToday = () => {
-    const current = momentIn(timeZone);
+    const current = clockIn(timeZone);
     setNow(current);
     setTyped((draft) => ({ ...draft, date: formatDate(current.date) }));
   };

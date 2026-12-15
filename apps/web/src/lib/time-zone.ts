@@ -1,5 +1,5 @@
 import { timeZoneSchema } from '@nutri/schemas';
-import { calendarDateIn, timeOfDayIn } from '@nutri/utils';
+import { calendarDateIn } from '@nutri/utils';
 
 /**
  * Today's calendar date (`YYYY-MM-DD`) in `timeZone`, a clinic's zone: the
@@ -9,23 +9,6 @@ import { calendarDateIn, timeOfDayIn } from '@nutri/utils';
  */
 export function todayIn(timeZone: string, now = new Date()): string {
   return calendarDateIn(timeZone, now);
-}
-
-/** A clinic's date and hour at one instant, both in its zone. */
-export interface ClinicMoment {
-  date: string;
-  time: string;
-}
-
-/**
- * «Now» in `timeZone`, a clinic's zone. Both parts come from the same
- * instant, so they agree even across midnight.
- */
-export function momentIn(timeZone: string, now = new Date()): ClinicMoment {
-  return {
-    date: calendarDateIn(timeZone, now),
-    time: timeOfDayIn(timeZone, now),
-  };
 }
 
 /**
@@ -71,8 +54,11 @@ function clockFormatter(timeZone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
-/** Date, time and UTC offset in `timeZone` at `now`. */
-export function clockIn(timeZone: string, now: Date): ZoneClock {
+/**
+ * Date, time and UTC offset in `timeZone` at `now`. They come from the same
+ * instant, so date and time agree even across midnight.
+ */
+export function clockIn(timeZone: string, now = new Date()): ZoneClock {
   const parts = new Map(
     clockFormatter(timeZone)
       .formatToParts(now)

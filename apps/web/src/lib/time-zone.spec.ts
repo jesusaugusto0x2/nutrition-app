@@ -1,5 +1,5 @@
 import { stubBrowserTimeZone } from '@/features/auth/testing';
-import { browserTimeZone, clockIn, momentIn, todayIn } from './time-zone';
+import { browserTimeZone, clockIn, todayIn } from './time-zone';
 
 describe('todayIn', () => {
   it("is the clinic's date, not the UTC one", () => {
@@ -8,21 +8,6 @@ describe('todayIn', () => {
 
     expect(todayIn('America/Caracas', now)).toBe('2026-12-10');
     expect(todayIn('Pacific/Auckland', now)).toBe('2026-12-11');
-  });
-});
-
-describe('momentIn', () => {
-  it("gives the clinic's date and hour at the same instant", () => {
-    const now = new Date('2026-12-11T03:30:00.000Z');
-
-    expect(momentIn('America/Caracas', now)).toEqual({
-      date: '2026-12-10',
-      time: '23:30',
-    });
-    expect(momentIn('Pacific/Auckland', now)).toEqual({
-      date: '2026-12-11',
-      time: '16:30',
-    });
   });
 });
 
