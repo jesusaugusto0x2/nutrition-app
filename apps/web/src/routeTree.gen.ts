@@ -27,6 +27,7 @@ import { Route as DevComponentsRouteImport } from './routes/dev/components'
 import { Route as InvitacionTokenRouteImport } from './routes/invitacion.$token'
 import { Route as ClinicPatientsIndexRouteImport } from './routes/_clinic/patients/index'
 import { Route as ClinicPatientsPatientIdRouteImport } from './routes/_clinic/patients/$patientId'
+import { Route as ClinicPatientsArchivadosRouteImport } from './routes/_clinic/patients/archivados'
 import { Route as ClinicPatientsNewRouteImport } from './routes/_clinic/patients/new'
 import { Route as PortalPortalIndexRouteImport } from './routes/_portal/portal/index'
 import { Route as PortalPortalCuentaRouteImport } from './routes/_portal/portal/cuenta'
@@ -127,6 +128,12 @@ const ClinicPatientsPatientIdRoute = ClinicPatientsPatientIdRouteImport.update({
   path: '/patients/$patientId',
   getParentRoute: () => ClinicRoute,
 } as any)
+const ClinicPatientsArchivadosRoute =
+  ClinicPatientsArchivadosRouteImport.update({
+    id: '/patients/archivados',
+    path: '/patients/archivados',
+    getParentRoute: () => ClinicRoute,
+  } as any)
 const ClinicPatientsNewRoute = ClinicPatientsNewRouteImport.update({
   id: '/patients/new',
   path: '/patients/new',
@@ -214,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/dev/components': typeof DevComponentsRoute
   '/invitacion/$token': typeof InvitacionTokenRoute
   '/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
+  '/patients/archivados': typeof ClinicPatientsArchivadosRoute
   '/patients/new': typeof ClinicPatientsNewRoute
   '/portal/cuenta': typeof PortalPortalCuentaRoute
   '/portal/elegir': typeof PortalPortalElegirRoute
@@ -242,6 +250,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof LinkVerifyEmailRoute
   '/dev/components': typeof DevComponentsRoute
   '/invitacion/$token': typeof InvitacionTokenRoute
+  '/patients/archivados': typeof ClinicPatientsArchivadosRoute
   '/patients/new': typeof ClinicPatientsNewRoute
   '/portal/cuenta': typeof PortalPortalCuentaRoute
   '/portal/elegir': typeof PortalPortalElegirRoute
@@ -276,6 +285,7 @@ export interface FileRoutesById {
   '/dev/components': typeof DevComponentsRoute
   '/invitacion/$token': typeof InvitacionTokenRoute
   '/_clinic/patients/$patientId': typeof ClinicPatientsPatientIdRouteWithChildren
+  '/_clinic/patients/archivados': typeof ClinicPatientsArchivadosRoute
   '/_clinic/patients/new': typeof ClinicPatientsNewRoute
   '/_portal/portal/cuenta': typeof PortalPortalCuentaRoute
   '/_portal/portal/elegir': typeof PortalPortalElegirRoute
@@ -307,6 +317,7 @@ export interface FileRouteTypes {
     | '/dev/components'
     | '/invitacion/$token'
     | '/patients/$patientId'
+    | '/patients/archivados'
     | '/patients/new'
     | '/portal/cuenta'
     | '/portal/elegir'
@@ -335,6 +346,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dev/components'
     | '/invitacion/$token'
+    | '/patients/archivados'
     | '/patients/new'
     | '/portal/cuenta'
     | '/portal/elegir'
@@ -368,6 +380,7 @@ export interface FileRouteTypes {
     | '/dev/components'
     | '/invitacion/$token'
     | '/_clinic/patients/$patientId'
+    | '/_clinic/patients/archivados'
     | '/_clinic/patients/new'
     | '/_portal/portal/cuenta'
     | '/_portal/portal/elegir'
@@ -524,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClinicPatientsPatientIdRouteImport
       parentRoute: typeof ClinicRoute
     }
+    '/_clinic/patients/archivados': {
+      id: '/_clinic/patients/archivados'
+      path: '/patients/archivados'
+      fullPath: '/patients/archivados'
+      preLoaderRoute: typeof ClinicPatientsArchivadosRouteImport
+      parentRoute: typeof ClinicRoute
+    }
     '/_clinic/patients/new': {
       id: '/_clinic/patients/new'
       path: '/patients/new'
@@ -665,6 +685,7 @@ interface ClinicRouteChildren {
   ClinicInicioRoute: typeof ClinicInicioRoute
   ClinicProximamenteRoute: typeof ClinicProximamenteRoute
   ClinicPatientsPatientIdRoute: typeof ClinicPatientsPatientIdRouteWithChildren
+  ClinicPatientsArchivadosRoute: typeof ClinicPatientsArchivadosRoute
   ClinicPatientsNewRoute: typeof ClinicPatientsNewRoute
   ClinicPatientsIndexRoute: typeof ClinicPatientsIndexRoute
 }
@@ -673,6 +694,7 @@ const ClinicRouteChildren: ClinicRouteChildren = {
   ClinicInicioRoute: ClinicInicioRoute,
   ClinicProximamenteRoute: ClinicProximamenteRoute,
   ClinicPatientsPatientIdRoute: ClinicPatientsPatientIdRouteWithChildren,
+  ClinicPatientsArchivadosRoute: ClinicPatientsArchivadosRoute,
   ClinicPatientsNewRoute: ClinicPatientsNewRoute,
   ClinicPatientsIndexRoute: ClinicPatientsIndexRoute,
 }

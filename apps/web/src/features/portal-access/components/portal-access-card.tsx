@@ -1,10 +1,11 @@
-import type { AuthMe, PortalInvitationWithLink } from '@nutri/schemas';
+import type { PortalInvitationWithLink } from '@nutri/schemas';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormAlert } from '@/components/ui/notice';
 import { t } from '@/i18n';
-import { authConfigQueryOptions, meQueryOptions } from '@/features/auth/api';
+import { authConfigQueryOptions } from '@/features/auth/api';
+import { useCanManagePatients } from '@/features/auth/clinic-role';
 import { patientQueryOptions } from '@/features/patients/api';
 import {
   apiErrorCode,
@@ -19,23 +20,13 @@ import type { InviteFormError } from './invite-form';
 import { PortalAccessPanel } from './portal-access-panel';
 
 /**
- * Whether the signed-in member may invite and revoke (D9: owners and
- * nutritionists). The API scopes staff routes to the first membership, the
- * same order `/api/auth/me` lists them in. The API refuses anyway.
- */
-export function canManagePortalAccess(me: AuthMe | null | undefined): boolean {
-  const role = me?.memberships[0]?.role;
-  return role === 'owner' || role === 'nutritionist';
-}
-
-/**
  * The portal access card of the profile summary (#92), wired to the API.
  * The invitation link lives only in this component's state, right after
  * create or resend; it is never cached nor fetched again (D1).
  */
 export function PortalAccessCard({ patientId }: { patientId: string }) {
   const { data: patient } = useSuspenseQuery(patientQueryOptions(patientId));
-  const { data: me } = useQuery(meQueryOptions());
+  const canManage = useCanManagePatients();
   const { data: config } = useQuery(authConfigQueryOptions());
   const grants = useQuery(portalAccessQueryOptions(patientId));
   const pending = useQuery(portalInvitationQueryOptions(patientId));
@@ -86,7 +77,8 @@ export function PortalAccessCard({ patientId }: { patientId: string }) {
       patientSex={patient.sex}
       accesses={grants.data}
       invitation={pending.data.invitation}
-      canManage={canManagePortalAccess(me)}
+      canManage={canManage}
+      archived={patient.archivedAt !== null}
       emailEnabled={config?.emailAuthEnabled ?? true}
       issued={issued}
       onDismissIssued={() => setIssued(null)}

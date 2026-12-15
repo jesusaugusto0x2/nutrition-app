@@ -22,6 +22,7 @@ import {
 } from '@/lib/format';
 import { consultationsQueryOptions } from '@/features/consultations/api';
 import { nutritionHistoryQueryOptions } from '@/features/nutrition-history/api';
+import { useIsPatientArchived } from '../api';
 import { DiagnosesCard } from './diagnoses-card';
 import { MeasureChangesCard } from './measure-changes-card';
 import { PortalAccessCard } from '@/features/portal-access/components/portal-access-card';
@@ -42,12 +43,18 @@ export function SummaryTab({ patientId }: { patientId: string }) {
     data: { history },
   } = useSuspenseQuery(nutritionHistoryQueryOptions(patientId));
 
+  const archived = useIsPatientArchived(patientId);
+
   const summary = summarizeWeightEvolution(consultations);
   if (!summary) {
     // Access to the portal does not depend on having consultations.
     return (
       <div className="space-y-5">
-        <EmptyStateWithAction patientId={patientId} />
+        {archived ? (
+          <EmptyState>{t.consultations.empty}</EmptyState>
+        ) : (
+          <EmptyStateWithAction patientId={patientId} />
+        )}
         <PortalAccessCard patientId={patientId} />
       </div>
     );

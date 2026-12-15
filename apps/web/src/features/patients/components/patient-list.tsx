@@ -1,7 +1,7 @@
 import type { PatientListItem } from '@nutri/schemas';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { PlusIcon } from 'lucide-react';
+import { ArchiveIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -10,7 +10,8 @@ import { SearchInput } from '@/components/ui/search-input';
 import { t } from '@/i18n';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
-import { patientListQueryOptions } from '../api';
+import { archivedPatientsQueryOptions, patientListQueryOptions } from '../api';
+import { ArchivedNotice } from './archived-notice';
 import { PatientRow, PatientTable, type PatientSummary } from './patient-row';
 
 /** How long typing must pause before the list asks the API again. */
@@ -28,6 +29,7 @@ function toSummary(item: PatientListItem): PatientSummary {
  * §8: the clinic's patients, most recent consultation first. The search
  * runs on the server (`q`), so it matches the same accent-insensitive rule
  * as every other client of the API. Phones get cards, desktop a table.
+ * Archived patients are one link away, below the list (#130).
  */
 export function PatientList() {
   const [search, setSearch] = useState('');
@@ -39,6 +41,8 @@ export function PatientList() {
     placeholderData: keepPreviousData,
   });
   const summaries = patients.map(toSummary);
+  // Only for the count in the link, which works without it.
+  const { data: archived } = useQuery(archivedPatientsQueryOptions());
 
   const newPatientAction = (
     <Link to="/patients/new">{t.patients.newPatient}</Link>
@@ -101,6 +105,16 @@ export function PatientList() {
           <PatientTable summaries={summaries} className="hidden md:block" />
         </>
       )}
+      <Link
+        to="/patients/archivados"
+        className="flex min-h-12 w-fit items-center gap-2 self-center font-bold text-muted-foreground underline underline-offset-3 md:self-start"
+      >
+        <ArchiveIcon aria-hidden className="size-5" />
+        {archived
+          ? t.patients.archived.linkWithCount(archived.length)
+          : t.patients.archived.link}
+      </Link>
+      <ArchivedNotice />
     </section>
   );
 }

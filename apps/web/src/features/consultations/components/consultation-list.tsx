@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useIsPatientArchived } from '@/features/patients/api';
 import { t } from '@/i18n';
 import {
   formatChange,
@@ -20,10 +21,12 @@ import {
 } from '@/lib/format';
 import { consultationsQueryOptions } from '../api';
 
+/** Every consultation; an archived patient's are only to read (#130). */
 export function ConsultationList({ patientId }: { patientId: string }) {
   const { data: consultations } = useSuspenseQuery(
     consultationsQueryOptions(patientId),
   );
+  const readOnly = useIsPatientArchived(patientId);
 
   return (
     <section className="space-y-3">
@@ -31,14 +34,16 @@ export function ConsultationList({ patientId }: { patientId: string }) {
         <h2 className="m-0 text-lg font-semibold">
           {t.consultations.listTitle}
         </h2>
-        <Link
-          to="/patients/$patientId/nueva-consulta"
-          params={{ patientId }}
-          className={buttonVariants({ size: 'sm' })}
-        >
-          <PlusIcon aria-hidden />
-          {t.consultations.newConsultation}
-        </Link>
+        {!readOnly && (
+          <Link
+            to="/patients/$patientId/nueva-consulta"
+            params={{ patientId }}
+            className={buttonVariants({ size: 'sm' })}
+          >
+            <PlusIcon aria-hidden />
+            {t.consultations.newConsultation}
+          </Link>
+        )}
       </div>
       {consultations.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t.consultations.empty}</p>
@@ -51,6 +56,7 @@ export function ConsultationList({ patientId }: { patientId: string }) {
                 consultation={consultation}
                 // Sorted most recent first, so the previous one is next.
                 previous={consultations[index + 1]}
+                readOnly={readOnly}
               />
             </li>
           ))}
@@ -64,10 +70,12 @@ function ConsultationCard({
   patientId,
   consultation,
   previous,
+  readOnly,
 }: {
   patientId: string;
   consultation: Consultation;
   previous?: Consultation;
+  readOnly: boolean;
 }) {
   const diff = previous ? diffConsultations(previous, consultation) : null;
   const { kilograms, meters, centimeters } = t.units;
@@ -84,17 +92,19 @@ function ConsultationCard({
     <Card>
       <CardHeader>
         <CardTitle>{formatDate(consultation.date)}</CardTitle>
-        <CardAction>
-          <Link
-            to="/patients/$patientId/consultas/$consultationId/editar"
-            params={{ patientId, consultationId: consultation.id }}
-            aria-label={t.consultations.editOf(formatDate(consultation.date))}
-            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-          >
-            <PencilIcon aria-hidden />
-            {t.consultations.edit}
-          </Link>
-        </CardAction>
+        {!readOnly && (
+          <CardAction>
+            <Link
+              to="/patients/$patientId/consultas/$consultationId/editar"
+              params={{ patientId, consultationId: consultation.id }}
+              aria-label={t.consultations.editOf(formatDate(consultation.date))}
+              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+            >
+              <PencilIcon aria-hidden />
+              {t.consultations.edit}
+            </Link>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">

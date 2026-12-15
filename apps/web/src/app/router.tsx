@@ -33,5 +33,11 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** Flash notice a save leaves for the profile, shown once on arrival. */
     notice?: 'patient-created' | 'consultation-saved' | 'consultation-deleted';
+    /**
+     * Patient just archived, for the notice with «Restaurar» on the list.
+     * Only the id: the browser keeps history entries after sign-out, so a
+     * name must never be stored here.
+     */
+    archivedPatientId?: string;
   }
 }

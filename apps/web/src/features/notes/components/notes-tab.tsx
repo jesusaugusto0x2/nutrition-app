@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
 import { FormAlert, SuccessNotice } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
+import { useIsPatientArchived } from '@/features/patients/api';
 import { t } from '@/i18n';
 import { formatDate } from '@/lib/format';
 import { notesQueryOptions, useCreateNote, useDeleteNote } from '../api';
@@ -36,10 +37,12 @@ const noteFormErrorTexts: Record<string, string> = {
 
 /**
  * Notas tab: internal notes (nutritionist-only, never portal). Create on
- * top, most recent first below, delete behind a confirmation dialog.
+ * top, most recent first below, delete behind a confirmation dialog. An
+ * archived patient's notes are only to read (#130).
  */
 export function NotesTab({ patientId }: { patientId: string }) {
   const { data: notes } = useSuspenseQuery(notesQueryOptions(patientId));
+  const readOnly = useIsPatientArchived(patientId);
   const createNote = useCreateNote(patientId);
   const deleteNote = useDeleteNote(patientId);
   const [noteToDelete, setNoteToDelete] = useState<string | null>(null);
@@ -75,28 +78,30 @@ export function NotesTab({ patientId }: { patientId: string }) {
         </FormAlert>
       )}
 
-      <form onSubmit={(event) => void onSubmit(event)} className="space-y-3">
-        <FormField label={t.notes.newNote} error={bodyError}>
-          {(controlProps) => (
-            <Controller
-              name="body"
-              control={control}
-              render={({ field }) => (
-                <Textarea
-                  {...controlProps}
-                  {...field}
-                  rows={4}
-                  maxLength={NOTE_BODY_MAX_LENGTH}
-                  placeholder={t.notes.placeholder}
-                />
-              )}
-            />
-          )}
-        </FormField>
-        <Button type="submit" disabled={createNote.isPending}>
-          {t.notes.save}
-        </Button>
-      </form>
+      {!readOnly && (
+        <form onSubmit={(event) => void onSubmit(event)} className="space-y-3">
+          <FormField label={t.notes.newNote} error={bodyError}>
+            {(controlProps) => (
+              <Controller
+                name="body"
+                control={control}
+                render={({ field }) => (
+                  <Textarea
+                    {...controlProps}
+                    {...field}
+                    rows={4}
+                    maxLength={NOTE_BODY_MAX_LENGTH}
+                    placeholder={t.notes.placeholder}
+                  />
+                )}
+              />
+            )}
+          </FormField>
+          <Button type="submit" disabled={createNote.isPending}>
+            {t.notes.save}
+          </Button>
+        </form>
+      )}
 
       {notes.length === 0 ? (
         <EmptyState>{t.notes.empty}</EmptyState>
@@ -113,15 +118,17 @@ export function NotesTab({ patientId }: { patientId: string }) {
                   <p className="m-0 text-sm font-bold text-muted-foreground">
                     {date}
                   </p>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    aria-label={t.notes.deleteOf(date)}
-                    onClick={() => setNoteToDelete(note.id)}
-                  >
-                    <TrashIcon aria-hidden />
-                    {t.notes.delete}
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      aria-label={t.notes.deleteOf(date)}
+                      onClick={() => setNoteToDelete(note.id)}
+                    >
+                      <TrashIcon aria-hidden />
+                      {t.notes.delete}
+                    </Button>
+                  )}
                 </div>
                 <p className="m-0 mt-2 whitespace-pre-wrap">{note.body}</p>
               </li>
