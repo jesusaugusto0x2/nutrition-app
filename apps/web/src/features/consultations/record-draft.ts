@@ -1,5 +1,5 @@
 import type { Consultation } from '@nutri/schemas';
-import { todayIsoDate } from '@nutri/schemas';
+import { isNotAfterToday } from '@nutri/utils';
 import { formatDate, formatQuantity } from '@/lib/format';
 import {
   parseDateInput,
@@ -88,10 +88,12 @@ export interface ConsultationFormValues {
   notes: string | null;
 }
 
-/** Empty draft for a new consultation, dated today. */
-export function emptyConsultationFormDraft(): ConsultationFormDraft {
+/** Empty draft for a new consultation, dated the clinic's `today`. */
+export function emptyConsultationFormDraft(
+  today: string,
+): ConsultationFormDraft {
   return {
-    date: formatDate(todayIsoDate()),
+    date: formatDate(today),
     weightKg: '',
     heightM: '',
     armCm: '',
@@ -149,14 +151,16 @@ export function readConsultationFormMeasures(
 
 /**
  * Values of a full form draft, or `null` while it cannot be saved: a valid
- * date and a positive weight are required, filled measurements must be
- * positive numbers and the height a plausible one.
+ * date not after the clinic's `today` and a positive weight are required,
+ * filled measurements must be positive numbers and the height a plausible
+ * one.
  */
 export function readConsultationFormDraft(
   draft: ConsultationFormDraft,
+  today: string,
 ): ConsultationFormValues | null {
   const record = readDraft(draft);
-  if (record === null) {
+  if (record === null || !isNotAfterToday(record.date, today)) {
     return null;
   }
   const heightM =

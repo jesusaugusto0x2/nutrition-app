@@ -1,10 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Home } from '@nutri/schemas';
 import { CLOCK, type Clock } from '../../common/clock/clock';
-import {
-  CLINIC_TIME_ZONE,
-  calendarDateIn,
-} from '../../common/clock/clinic-date';
+import { clinicToday } from '../../common/clock/clinic-today';
 import { ConsultationsService } from '../consultations/consultations.service';
 import { PatientsService } from '../patients/patients.service';
 
@@ -20,8 +17,9 @@ export class HomeService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  async get(clinicId: string): Promise<Home> {
-    const date = calendarDateIn(CLINIC_TIME_ZONE, this.clock.now());
+  /** `timeZone` is the clinic's: «today» is the date there now. */
+  async get(clinicId: string, timeZone: string): Promise<Home> {
+    const date = clinicToday(this.clock, timeZone);
     const [todayConsultations, recentPatients, patientCount] =
       await Promise.all([
         this.consultationsService.listOnDate(clinicId, date),

@@ -14,6 +14,7 @@ const profile = (patientId: string): PortalProfile => ({
   birthDate: '1990-05-10',
   relationship: 'self',
   clinicName: 'Nutrición Rojas',
+  timeZone: 'America/Caracas',
   invitedByName: null,
 });
 

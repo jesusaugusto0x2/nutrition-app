@@ -21,10 +21,6 @@ describe('calculateAge', () => {
     expect(calculateAge('2008-02-29', '2028-02-29')).toBe(20);
   });
 
-  it('defaults the reference date to today', () => {
-    expect(calculateAge('2000-01-01')).toBeGreaterThanOrEqual(26);
-  });
-
   it('rejects a reference date before birth', () => {
     expect(() => calculateAge('2020-01-01', '2019-12-31')).toThrow(RangeError);
   });

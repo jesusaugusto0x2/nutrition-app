@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CLOCK, systemClock } from '../../common/clock/clock';
 import { PatientsModule } from '../patients/patients.module';
 import { NutritionHistoryController } from './nutrition-history.controller';
 import { NutritionHistoryRepository } from './nutrition-history.repository';
@@ -8,7 +9,11 @@ import { NutritionHistoryService } from './nutrition-history.service';
 @Module({
   imports: [PatientsModule],
   controllers: [NutritionHistoryController],
-  providers: [NutritionHistoryRepository, NutritionHistoryService],
+  providers: [
+    NutritionHistoryRepository,
+    NutritionHistoryService,
+    { provide: CLOCK, useValue: systemClock },
+  ],
   exports: [NutritionHistoryService],
 })
 export class NutritionHistoryModule {}

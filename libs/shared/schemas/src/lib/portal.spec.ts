@@ -63,6 +63,7 @@ describe('portal schemas', () => {
       birthDate: '1992-03-10',
       relationship: 'self',
       clinicName: 'Nutrición Rojas',
+      timeZone: 'America/Caracas',
       invitedByName: 'Carmen Rojas',
     };
 

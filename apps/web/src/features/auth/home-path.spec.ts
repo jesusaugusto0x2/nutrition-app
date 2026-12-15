@@ -10,6 +10,7 @@ const user = {
 const membership = {
   clinicId: '00000000-0000-4000-8000-000000000002',
   clinicName: 'Consultorio',
+  timeZone: 'America/Caracas',
   role: 'owner' as const,
 };
 const access = {

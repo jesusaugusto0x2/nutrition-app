@@ -8,6 +8,8 @@ export interface AuthenticatedRequest extends Request {
   user?: AuthUser;
   /** Set by `ClinicAccessGuard` on `@ClinicAccess()` routes. */
   clinicId?: string;
+  /** IANA zone of that clinic, set alongside `clinicId`. */
+  clinicTimeZone?: string;
   /** Set by `PortalAccessGuard` on `@PortalAccess()` routes. */
   portalPatientIds?: string[];
   /** The same grants with their clinic, set alongside `portalPatientIds`. */

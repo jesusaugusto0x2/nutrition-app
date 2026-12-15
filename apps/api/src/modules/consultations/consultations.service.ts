@@ -5,6 +5,10 @@ import type {
   HomeTodayConsultation,
   UpdateConsultationInput,
 } from '@nutri/schemas';
+import {
+  assertNotAfterClinicToday,
+  clinicToday,
+} from '../../common/clock/clinic-today';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { PatientsService } from '../patients/patients.service';
 import {
@@ -47,11 +51,14 @@ export class ConsultationsService {
     return rows.map(toHomeTodayConsultation);
   }
 
+  /** `timeZone` is the clinic's: the date cannot be after its «today». */
   async create(
     clinicId: string,
     patientId: string,
     input: CreateConsultationInput,
+    timeZone: string,
   ): Promise<Consultation> {
+    this.assertDateNotInFuture(input.date, timeZone);
     await this.patientsService.assertExists(clinicId, patientId);
     const row = await this.consultationsRepository.create(
       clinicId,
@@ -66,7 +73,9 @@ export class ConsultationsService {
     patientId: string,
     consultationId: string,
     input: UpdateConsultationInput,
+    timeZone: string,
   ): Promise<Consultation> {
+    this.assertDateNotInFuture(input.date, timeZone);
     await this.patientsService.assertExists(clinicId, patientId);
     const row = await this.consultationsRepository.update(
       clinicId,
@@ -95,6 +104,14 @@ export class ConsultationsService {
     if (!row) {
       throw consultationNotFound();
     }
+  }
+
+  // Checked before the patient lookup, as the schema rule it completes was:
+  // a 400 for a bad date never depends on whether the patient exists.
+  private assertDateNotInFuture(date: string, timeZone: string): void {
+    assertNotAfterClinicToday(date, clinicToday(this.clock, timeZone), [
+      'date',
+    ]);
   }
 }
 

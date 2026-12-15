@@ -1,4 +1,3 @@
-import { todayIsoDate } from '@nutri/schemas';
 import {
   daysBetween,
   summarizeWeightEvolution,
@@ -11,6 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { EvolutionChart } from '@/components/ui/evolution-chart';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useClinicToday } from '@/features/auth/use-clinic-today';
 import { t } from '@/i18n';
 import {
   changeDirection,
@@ -35,6 +35,7 @@ import { PortalAccessCard } from '@/features/portal-access/components/portal-acc
  * stays below it (see `PatientProfile`).
  */
 export function SummaryTab({ patientId }: { patientId: string }) {
+  const today = useClinicToday();
   const { data: consultations } = useSuspenseQuery(
     consultationsQueryOptions(patientId),
   );
@@ -101,9 +102,7 @@ export function SummaryTab({ patientId }: { patientId: string }) {
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <span className="font-bold">{formatDate(last.date)}</span>
             <span className="text-muted-foreground">
-              {t.patients.summary.daysSince(
-                daysBetween(last.date, todayIsoDate()),
-              )}
+              {t.patients.summary.daysSince(daysBetween(last.date, today))}
             </span>
             <span className="text-muted-foreground">
               {t.patients.summary.consultationsTotal(consultations.length)}

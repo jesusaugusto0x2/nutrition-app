@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { ClinicAccess } from '../../common/decorators/clinic-access.decorator';
+import { ClinicTimeZone } from '../../common/decorators/clinic-time-zone.decorator';
 import { CurrentClinic } from '../../common/decorators/current-clinic.decorator';
 import { ConsultationsService } from './consultations.service';
 import {
@@ -39,16 +40,23 @@ export class ConsultationsController {
   @ZodSerializerDto(ConsultationDto)
   create(
     @CurrentClinic() clinicId: string,
+    @ClinicTimeZone() timeZone: string,
     @Param() { patientId }: ConsultationsParamsDto,
     @Body() body: CreateConsultationDto,
   ) {
-    return this.consultationsService.create(clinicId, patientId, body);
+    return this.consultationsService.create(
+      clinicId,
+      patientId,
+      body,
+      timeZone,
+    );
   }
 
   @Patch(':consultationId')
   @ZodSerializerDto(ConsultationDto)
   update(
     @CurrentClinic() clinicId: string,
+    @ClinicTimeZone() timeZone: string,
     @Param() { patientId, consultationId }: ConsultationParamsDto,
     @Body() body: UpdateConsultationDto,
   ) {
@@ -57,6 +65,7 @@ export class ConsultationsController {
       patientId,
       consultationId,
       body,
+      timeZone,
     );
   }
 

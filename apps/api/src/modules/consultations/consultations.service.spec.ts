@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ZodValidationException } from 'nestjs-zod';
 import { CLOCK } from '../../common/clock/clock';
 import { PatientsService } from '../patients/patients.service';
 import {
@@ -12,6 +13,7 @@ const CLINIC_ID = '00000000-0000-4000-8000-00000000000a';
 const PATIENT_ID = '00000000-0000-4000-8000-00000000000b';
 const CONSULTATION_ID = '00000000-0000-4000-8000-00000000000c';
 const NOW = new Date('2026-02-01T10:00:00.000Z');
+const CARACAS = 'America/Caracas';
 
 const row: ConsultationRow = {
   id: CONSULTATION_ID,
@@ -40,15 +42,17 @@ describe('ConsultationsService', () => {
     findOnDate: vi.fn(),
   };
   const patientsService = { assertExists: vi.fn() };
+  let now = NOW;
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    now = NOW;
     const moduleRef = await Test.createTestingModule({
       providers: [
         ConsultationsService,
         { provide: ConsultationsRepository, useValue: repository },
         { provide: PatientsService, useValue: patientsService },
-        { provide: CLOCK, useValue: { now: () => NOW } },
+        { provide: CLOCK, useValue: { now: () => now } },
       ],
     }).compile();
     service = moduleRef.get(ConsultationsService);
@@ -77,10 +81,12 @@ describe('ConsultationsService', () => {
       NotFoundException,
     );
     await expect(
-      service.create(CLINIC_ID, PATIENT_ID, {
-        date: '2026-01-15',
-        weightKg: 70,
-      }),
+      service.create(
+        CLINIC_ID,
+        PATIENT_ID,
+        { date: '2026-01-15', weightKg: 70 },
+        CARACAS,
+      ),
     ).rejects.toThrow(NotFoundException);
     expect(repository.findByPatient).not.toHaveBeenCalled();
     expect(repository.create).not.toHaveBeenCalled();
@@ -91,7 +97,7 @@ describe('ConsultationsService', () => {
     repository.create.mockResolvedValue(row);
     const input = { date: '2026-01-15', weightKg: 70.5 };
 
-    await service.create(CLINIC_ID, PATIENT_ID, input);
+    await service.create(CLINIC_ID, PATIENT_ID, input, CARACAS);
 
     expect(repository.create).toHaveBeenCalledWith(
       CLINIC_ID,
@@ -110,6 +116,7 @@ describe('ConsultationsService', () => {
       PATIENT_ID,
       CONSULTATION_ID,
       input,
+      CARACAS,
     );
 
     expect(repository.update).toHaveBeenCalledWith(
@@ -134,6 +141,7 @@ describe('ConsultationsService', () => {
         PATIENT_ID,
         '00000000-0000-4000-8000-0000000000ff',
         { date: '2026-01-20', weightKg: 69.5 },
+        CARACAS,
       ),
     ).rejects.toThrow(NotFoundException);
   });
@@ -142,10 +150,13 @@ describe('ConsultationsService', () => {
     patientsService.assertExists.mockRejectedValue(new NotFoundException());
 
     await expect(
-      service.update(CLINIC_ID, PATIENT_ID, CONSULTATION_ID, {
-        date: '2026-01-20',
-        weightKg: 69.5,
-      }),
+      service.update(
+        CLINIC_ID,
+        PATIENT_ID,
+        CONSULTATION_ID,
+        { date: '2026-01-20', weightKg: 69.5 },
+        CARACAS,
+      ),
     ).rejects.toThrow(NotFoundException);
     expect(repository.update).not.toHaveBeenCalled();
   });
@@ -208,6 +219,65 @@ describe('ConsultationsService', () => {
       patient,
       weightKg: 69.5,
       weightChangeKg: -0.55,
+    });
+  });
+
+  describe("the date cannot be after the clinic's today", () => {
+    beforeEach(() => {
+      patientsService.assertExists.mockResolvedValue(undefined);
+      repository.create.mockResolvedValue(row);
+      repository.update.mockResolvedValue(row);
+    });
+
+    it('rejects tomorrow in Caracas at 23:30 local (03:30 UTC next day)', async () => {
+      now = new Date('2026-12-11T03:30:00Z');
+
+      await expect(
+        service.create(
+          CLINIC_ID,
+          PATIENT_ID,
+          { date: '2026-12-11', weightKg: 70 },
+          CARACAS,
+        ),
+      ).rejects.toBeInstanceOf(ZodValidationException);
+      await expect(
+        service.update(
+          CLINIC_ID,
+          PATIENT_ID,
+          CONSULTATION_ID,
+          { date: '2026-12-11', weightKg: 70 },
+          CARACAS,
+        ),
+      ).rejects.toBeInstanceOf(ZodValidationException);
+      expect(patientsService.assertExists).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts the Caracas date at 23:30 local', async () => {
+      now = new Date('2026-12-11T03:30:00Z');
+
+      await service.create(
+        CLINIC_ID,
+        PATIENT_ID,
+        { date: '2026-12-10', weightKg: 70 },
+        CARACAS,
+      );
+
+      expect(repository.create).toHaveBeenCalled();
+    });
+
+    it("accepts Auckland's today while UTC is still on the previous day", async () => {
+      now = new Date('2026-12-10T12:00:00Z');
+
+      await service.create(
+        CLINIC_ID,
+        PATIENT_ID,
+        { date: '2026-12-11', weightKg: 70 },
+        'Pacific/Auckland',
+      );
+
+      expect(repository.create).toHaveBeenCalled();
     });
   });
 });

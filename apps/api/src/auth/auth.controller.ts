@@ -159,7 +159,7 @@ export class AuthController {
     @CurrentUser() user: AuthUser,
     @Body() body: OnboardingDto,
   ): Promise<void> {
-    await this.onboardingService.createClinic(user.id, body.clinicName);
+    await this.onboardingService.createClinic(user.id, body);
   }
 
   /** Always 204, also without a valid session: the outcome is the same. */

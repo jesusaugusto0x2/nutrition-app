@@ -18,6 +18,8 @@ export const portalProfileSchema = z.object({
   birthDate: isoDateSchema,
   relationship: patientRelationshipSchema,
   clinicName: z.string(),
+  /** IANA zone of the clinic: «today» (age, «hace N días») is computed in it. */
+  timeZone: z.string(),
   /** Who sent the invitation («Tu nutricionista»); null for older grants. */
   invitedByName: z.string().nullable(),
 });

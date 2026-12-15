@@ -15,12 +15,15 @@ const USER = { id: '00000000-0000-4000-8000-000000000002' } as AuthUser;
 function setup({
   requiresClinic = true,
   user = USER as AuthUser | null,
-  clinicId = CLINIC_ID as string | null,
+  clinic = { clinicId: CLINIC_ID, timeZone: 'Pacific/Auckland' } as {
+    clinicId: string;
+    timeZone: string;
+  } | null,
 } = {}) {
   const reflector = new Reflector();
   vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(requiresClinic);
   const clinicsService = {
-    findClinicIdForUser: vi.fn().mockResolvedValue(clinicId),
+    findClinicForUser: vi.fn().mockResolvedValue(clinic),
   };
   const guard = new ClinicAccessGuard(
     reflector,
@@ -43,7 +46,7 @@ describe('ClinicAccessGuard', () => {
     });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(clinicsService.findClinicIdForUser).not.toHaveBeenCalled();
+    expect(clinicsService.findClinicForUser).not.toHaveBeenCalled();
     expect(request.clinicId).toBeUndefined();
   });
 
@@ -51,12 +54,13 @@ describe('ClinicAccessGuard', () => {
     const { guard, context, request, clinicsService } = setup();
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(clinicsService.findClinicIdForUser).toHaveBeenCalledWith(USER.id);
+    expect(clinicsService.findClinicForUser).toHaveBeenCalledWith(USER.id);
     expect(request.clinicId).toBe(CLINIC_ID);
+    expect(request.clinicTimeZone).toBe('Pacific/Auckland');
   });
 
   it('rejects a user without a membership', async () => {
-    const { guard, context, request } = setup({ clinicId: null });
+    const { guard, context, request } = setup({ clinic: null });
 
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
       ForbiddenException,

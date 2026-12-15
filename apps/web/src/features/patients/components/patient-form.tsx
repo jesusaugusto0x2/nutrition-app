@@ -6,8 +6,8 @@ import {
   PATIENT_PHONE_MAX_LENGTH,
   type Patient,
   createPatientSchema,
-  todayIsoDate,
 } from '@nutri/schemas';
+import { isNotAfterToday } from '@nutri/utils';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -17,29 +17,33 @@ import { ChoiceField } from '@/components/ui/choice-field';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { FormAlert, SuccessNotice } from '@/components/ui/notice';
+import { useClinicTimeZone } from '@/features/auth/use-clinic-today';
 import { t } from '@/i18n';
 import { formatDate } from '@/lib/format';
 import { parseDateInput } from '@/lib/parse';
+import { todayIn } from '@/lib/time-zone';
 import { useCreatePatient, useUpdatePatient } from '../api';
 
 /**
  * The shared schema decides the rules; the date arrives as `dd/mm/aaaa`
  * text (parsed with lib/parse, never by hand) and leaves as `YYYY-MM-DD`.
+ * «Not in the future» is judged in the clinic's `timeZone`, like the API.
  * Refine messages are codes the form maps to Spanish texts.
  */
-const patientFormSchema = createPatientSchema.extend({
-  birthDate: z
-    .string()
-    .refine((value) => parseDateInput(value) !== null, { message: 'invalid' })
-    .refine(
-      (value) => {
-        const iso = parseDateInput(value);
-        return iso !== null && iso <= todayIsoDate();
-      },
-      { message: 'future' },
-    )
-    .transform((value) => parseDateInput(value) as string),
-});
+const patientFormSchema = (timeZone: string) =>
+  createPatientSchema.extend({
+    birthDate: z
+      .string()
+      .refine((value) => parseDateInput(value) !== null, { message: 'invalid' })
+      .refine(
+        (value) => {
+          const iso = parseDateInput(value);
+          return iso !== null && isNotAfterToday(iso, todayIn(timeZone));
+        },
+        { message: 'future' },
+      )
+      .transform((value) => parseDateInput(value) as string),
+  });
 
 function nameError(value: string, required: string): string {
   return value.trim()
@@ -64,12 +68,13 @@ function birthDateError(value: string, code: string | undefined): string {
 export function PatientForm({ patient }: { patient?: Patient }) {
   const editing = patient !== undefined;
   const navigate = useNavigate();
+  const timeZone = useClinicTimeZone();
   const createPatient = useCreatePatient();
   const updatePatient = useUpdatePatient(patient?.id ?? '');
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const { control, handleSubmit, formState } = useForm({
-    resolver: zodResolver(patientFormSchema),
+    resolver: zodResolver(patientFormSchema(timeZone)),
     defaultValues: {
       firstName: patient?.firstName ?? '',
       lastName: patient?.lastName ?? '',

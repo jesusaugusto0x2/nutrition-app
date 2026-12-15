@@ -4,11 +4,14 @@ import {
   type NutritionHistory,
   OTHER_PATHOLOGIES_MAX,
   heightMSchema,
-  todayIsoDate,
   upsertNutritionHistorySchema,
   weightKgSchema,
 } from '@nutri/schemas';
-import { applicableAntecedents, type AntecedentPatient } from '@nutri/utils';
+import {
+  type AntecedentPatient,
+  applicableAntecedents,
+  isNotAfterToday,
+} from '@nutri/utils';
 import { z } from 'zod';
 import { formatDate, formatQuantity } from '@/lib/format';
 import {
@@ -16,14 +19,19 @@ import {
   parseDecimalInput,
   parseHeightInput,
 } from '@/lib/parse';
+import { todayIn } from '@/lib/time-zone';
 
 /**
  * Form schema of the nutrition history: the shared upsert schema decides
  * the rules; date, weight and height arrive as typed text (parsed with
- * lib/parse) and leave as the API expects them. Refine messages are codes
- * the form maps to Spanish texts.
+ * lib/parse) and leave as the API expects them. The date cannot be after
+ * today in the clinic's `timeZone`. Refine messages are codes the form maps
+ * to Spanish texts.
  */
-export function historyFormSchema(patient: AntecedentPatient) {
+export function historyFormSchema(
+  patient: AntecedentPatient,
+  timeZone: string,
+) {
   return upsertNutritionHistorySchema.extend({
     historyDate: z
       .string()
@@ -31,7 +39,9 @@ export function historyFormSchema(patient: AntecedentPatient) {
         (value) => {
           const iso = parseDateInput(value);
           return (
-            iso !== null && iso <= todayIsoDate() && iso >= patient.birthDate
+            iso !== null &&
+            isNotAfterToday(iso, todayIn(timeZone)) &&
+            iso >= patient.birthDate
           );
         },
         { message: 'historyDate' },
@@ -59,12 +69,13 @@ function optionalNumber(
     .transform((value) => (value.trim() === '' ? null : parse(value)));
 }
 
-/** Form values of a saved history, or of a new one dated today. */
+/** Form values of a saved history, or of a new one dated `today`. */
 export function historyFormDefaults(
   history: NutritionHistory | null,
+  today: string,
 ): HistoryFormInput {
   return {
-    historyDate: formatDate(history?.historyDate ?? todayIsoDate()),
+    historyDate: formatDate(history?.historyDate ?? today),
     weightKg:
       history?.weightKg == null
         ? ''
@@ -82,15 +93,15 @@ export function historyFormDefaults(
 
 /**
  * Antecedents shown for the typed history date (age is judged on it); a
- * date that cannot be read yet falls back to today.
+ * date that cannot be read yet falls back to `today`.
  */
 export function visibleAntecedents(
   patient: AntecedentPatient,
   historyDateText: string,
+  today: string,
 ): AntecedentKey[] {
   const typed = parseDateInput(historyDateText);
-  const onDate =
-    typed !== null && typed >= patient.birthDate ? typed : todayIsoDate();
+  const onDate = typed !== null && typed >= patient.birthDate ? typed : today;
   return applicableAntecedents(patient, onDate);
 }
 

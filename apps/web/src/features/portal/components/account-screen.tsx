@@ -1,4 +1,4 @@
-import { type AuthMe, type PortalProfile, todayIsoDate } from '@nutri/schemas';
+import type { AuthMe, PortalProfile } from '@nutri/schemas';
 import { LogOutIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +18,6 @@ export interface AccountScreenProps {
   signingOut?: boolean;
   /** The API did not confirm the sign-out: the session is still open. */
   signOutFailed?: boolean;
-  today?: string;
 }
 
 /**
@@ -34,7 +33,6 @@ export function AccountScreen({
   onSignOut,
   signingOut = false,
   signOutFailed = false,
-  today = todayIsoDate(),
 }: AccountScreenProps) {
   return (
     <div className="flex flex-col gap-6">
@@ -89,7 +87,7 @@ export function AccountScreen({
                   {isGuardian(profile)
                     ? t.portal.account.guardianOf(
                         profile.firstName,
-                        ageOfProfile(profile, today),
+                        ageOfProfile(profile),
                       )
                     : t.portal.account.self}
                   {' · '}

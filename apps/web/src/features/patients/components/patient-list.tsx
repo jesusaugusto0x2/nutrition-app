@@ -7,6 +7,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
 import { SearchInput } from '@/components/ui/search-input';
+import { useClinicToday } from '@/features/auth/use-clinic-today';
 import { t } from '@/i18n';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,7 @@ function toSummary(item: PatientListItem): PatientSummary {
  * as every other client of the API. Phones get cards, desktop a table.
  */
 export function PatientList() {
+  const today = useClinicToday();
   const [search, setSearch] = useState('');
   const query = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   // The route loader fills the unfiltered list; while a search is in
@@ -94,11 +96,15 @@ export function PatientList() {
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0 md:hidden">
             {summaries.map((summary) => (
               <li key={summary.patient.id}>
-                <PatientRow summary={summary} variant="list" />
+                <PatientRow summary={summary} variant="list" today={today} />
               </li>
             ))}
           </ul>
-          <PatientTable summaries={summaries} className="hidden md:block" />
+          <PatientTable
+            summaries={summaries}
+            today={today}
+            className="hidden md:block"
+          />
         </>
       )}
     </section>

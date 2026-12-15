@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import type { Onboarding } from '@nutri/schemas';
 import { TransactionRunner } from '../../database/transaction-runner';
 import { ClinicsService } from '../../modules/clinics/clinics.service';
 import { PatientAccessService } from '../../modules/portal/patient-access.service';
@@ -18,7 +19,10 @@ export class OnboardingService {
    * portal access (a new Google sign-in). The user's row stays locked from
    * the check to the insert, so two concurrent requests create one clinic.
    */
-  async createClinic(userId: string, clinicName: string): Promise<void> {
+  async createClinic(
+    userId: string,
+    { clinicName, timeZone }: Onboarding,
+  ): Promise<void> {
     await this.transactions.run(async (tx) => {
       await this.credentials.lockUser(userId, tx);
 
@@ -32,7 +36,7 @@ export class OnboardingService {
       }
 
       await this.clinics.createWithOwner(
-        { name: clinicName, ownerId: userId },
+        { name: clinicName, ownerId: userId, timeZone },
         tx,
       );
     });

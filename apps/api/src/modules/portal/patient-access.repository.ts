@@ -130,6 +130,7 @@ export class PatientAccessRepository {
         birthDate: patients.birthDate,
         relationship: patientAccess.relationship,
         clinicName: clinics.name,
+        timeZone: clinics.timeZone,
         invitedByName: inviter.name,
       })
       .from(patientAccess)

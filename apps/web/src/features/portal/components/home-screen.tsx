@@ -1,4 +1,4 @@
-import { type PortalProfile, todayIsoDate } from '@nutri/schemas';
+import type { PortalProfile } from '@nutri/schemas';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -14,7 +14,12 @@ import {
   unitOf,
 } from '@/lib/format';
 import { portalProgressQueryOptions } from '../api';
-import { fullName, isGuardian, isMinorProfile } from '../profiles';
+import {
+  fullName,
+  isGuardian,
+  isMinorProfile,
+  todayOfProfile,
+} from '../profiles';
 import { portalChartPoints, summarizeHome } from '../progress';
 import { PediatricNote, ReadOnlyFooter } from './portal-notes';
 
@@ -26,18 +31,16 @@ import { PediatricNote, ReadOnlyFooter } from './portal-notes';
 export function HomeScreen({
   profile,
   accountName,
-  today = todayIsoDate(),
 }: {
   profile: PortalProfile;
   /** The signed-in user's name: a guardian is greeted, not the child. */
   accountName: string;
-  today?: string;
 }) {
   const {
     data: { consultations },
   } = useSuspenseQuery(portalProgressQueryOptions(profile.patientId));
   const guardian = isGuardian(profile);
-  const summary = summarizeHome(consultations, today);
+  const summary = summarizeHome(consultations, todayOfProfile(profile));
   const greetingName = guardian
     ? (accountName.trim().split(/\s+/)[0] ?? accountName)
     : profile.firstName;
@@ -90,7 +93,7 @@ export function HomeScreen({
             />
           </div>
 
-          {isMinorProfile(profile, today) && <PediatricNote />}
+          {isMinorProfile(profile) && <PediatricNote />}
 
           <EvolutionChart
             size="summary"
@@ -117,7 +120,7 @@ export function HomeScreen({
               ? t.portal.home.emptyGuardian(profile.firstName)
               : t.portal.home.emptySelf}
           </EmptyState>
-          {isMinorProfile(profile, today) && <PediatricNote />}
+          {isMinorProfile(profile) && <PediatricNote />}
         </>
       )}
 

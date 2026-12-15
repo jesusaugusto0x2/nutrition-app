@@ -11,6 +11,7 @@ const lauraHere: PortalProfile = {
   birthDate: '1990-05-10',
   relationship: 'self',
   clinicName: 'Nutrición Rojas',
+  timeZone: 'America/Caracas',
   invitedByName: 'Carmen Rojas',
 };
 
@@ -19,6 +20,7 @@ const lauraThere: PortalProfile = {
   ...lauraHere,
   patientId: '00000000-0000-4000-8000-000000000002',
   clinicName: 'Centro Equilibrio',
+  timeZone: 'America/Caracas',
   invitedByName: 'Daniel Suárez',
 };
 

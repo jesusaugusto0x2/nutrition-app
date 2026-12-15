@@ -14,6 +14,8 @@ interface PatientHeaderProps {
     Patient,
     'firstName' | 'lastName' | 'birthDate' | 'sex' | 'phone'
   >;
+  /** The clinic's today (`YYYY-MM-DD`), for the age. */
+  today: string;
   /** BMI of the latest consultation, `null` without height or visits. */
   currentBmi?: number | null;
   /** Main action, usually a «Nueva consulta» link styled as a button. */
@@ -30,12 +32,13 @@ interface PatientHeaderProps {
  */
 export function PatientHeader({
   patient,
+  today,
   currentBmi = null,
   action,
   compact = false,
   className,
 }: PatientHeaderProps) {
-  const minor = isMinor(patient.birthDate);
+  const minor = isMinor(patient.birthDate, today);
 
   return (
     <header
@@ -56,7 +59,9 @@ export function PatientHeader({
             {patientFullName(patient)}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4.5 gap-y-1.5 text-muted-foreground">
-            <span>{t.patients.age(calculateAge(patient.birthDate))}</span>
+            <span>
+              {t.patients.age(calculateAge(patient.birthDate, today))}
+            </span>
             <span>{t.patients.sex[patient.sex]}</span>
             {patient.phone && (
               <a

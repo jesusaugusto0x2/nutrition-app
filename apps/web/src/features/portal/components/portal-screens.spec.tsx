@@ -10,6 +10,7 @@ const laura: PortalProfile = {
   birthDate: '1990-05-10',
   relationship: 'self',
   clinicName: 'Nutrición Rojas',
+  timeZone: 'America/Caracas',
   invitedByName: 'Carmen Rojas',
 };
 
@@ -21,6 +22,7 @@ const sofia: PortalProfile = {
   birthDate: '2017-01-15',
   relationship: 'guardian',
   clinicName: 'Centro Pediátrico Sur',
+  timeZone: 'America/Caracas',
   invitedByName: null,
 };
 

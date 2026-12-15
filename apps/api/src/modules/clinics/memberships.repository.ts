@@ -11,6 +11,12 @@ export type NewMembership = Pick<
   'userId' | 'clinicId' | 'role'
 >;
 
+/** The clinic a request runs in, with the zone that defines its «today». */
+export interface UserClinic {
+  clinicId: string;
+  timeZone: string;
+}
+
 /**
  * Data access for memberships. Lookups go by user, not by clinic: this is how
  * a request gets its clinic in the first place.
@@ -23,14 +29,19 @@ export class MembershipsRepository {
     await (tx ?? this.db).insert(memberships).values(membership);
   }
 
-  async findFirstClinicIdByUser(userId: string): Promise<string | null> {
+  /**
+   * The clinic of the user's oldest membership with its time zone, read in
+   * the same query so a request learns its clinic's «today» for free.
+   */
+  async findFirstClinicByUser(userId: string): Promise<UserClinic | null> {
     const [membership] = await this.db
-      .select({ clinicId: memberships.clinicId })
+      .select({ clinicId: memberships.clinicId, timeZone: clinics.timeZone })
       .from(memberships)
+      .innerJoin(clinics, eq(clinics.id, memberships.clinicId))
       .where(eq(memberships.userId, userId))
       .orderBy(asc(memberships.createdAt), asc(memberships.id))
       .limit(1);
-    return membership?.clinicId ?? null;
+    return membership ?? null;
   }
 
   /** The user's role in the clinic, or `null` without a membership there. */
@@ -55,6 +66,7 @@ export class MembershipsRepository {
         clinicId: memberships.clinicId,
         clinicName: clinics.name,
         role: memberships.role,
+        timeZone: clinics.timeZone,
       })
       .from(memberships)
       .innerJoin(clinics, eq(clinics.id, memberships.clinicId))

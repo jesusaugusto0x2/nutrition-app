@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   AntecedentKey,
   PatientNutritionHistory,
@@ -6,8 +6,12 @@ import type {
   NutritionHistory,
 } from '@nutri/schemas';
 import { isAntecedentApplicable } from '@nutri/utils';
-import { ZodValidationException } from 'nestjs-zod';
-import { ZodError, type core } from 'zod';
+import {
+  assertNotAfterClinicToday,
+  clinicToday,
+  validationError,
+} from '../../common/clock/clinic-today';
+import { CLOCK, type Clock } from '../../common/clock/clock';
 import type { StoredAntecedents } from '../../database/schema';
 import { PatientsService } from '../patients/patients.service';
 import { toNutritionHistory } from './nutrition-history.mapper';
@@ -20,6 +24,7 @@ export class NutritionHistoryService {
     // Cross-module access goes through the exported service, never through
     // PatientsRepository. getById also answers 404 for another clinic.
     private readonly patientsService: PatientsService,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   async getByPatient(
@@ -35,7 +40,8 @@ export class NutritionHistoryService {
    * Creates or replaces the patient's history. Rules that need the patient
    * (and so cannot live in the shared schema) answer like schema errors:
    * 400 `VALIDATION_ERROR` with the offending field in `details`.
-   * - The history date cannot be before the patient's birth date.
+   * - The history date cannot be after the clinic's «today» (in `timeZone`,
+   *   the clinic's zone) nor before the patient's birth date.
    * - An antecedent that does not apply to the patient (by sex and age on
    *   the history date) cannot be answered yes or no; `unanswered` is
    *   accepted and dropped, so a form may send every key it knows.
@@ -44,7 +50,14 @@ export class NutritionHistoryService {
     clinicId: string,
     patientId: string,
     input: UpsertNutritionHistoryInput,
+    timeZone: string,
   ): Promise<NutritionHistory> {
+    // Before the lookup, like the schema rule it completes.
+    assertNotAfterClinicToday(
+      input.historyDate,
+      clinicToday(this.clock, timeZone),
+      ['historyDate'],
+    );
     const patient = await this.patientsService.getById(clinicId, patientId);
 
     if (input.historyDate < patient.birthDate) {
@@ -88,13 +101,4 @@ export class NutritionHistoryService {
     }
     return toNutritionHistory(row, patient);
   }
-}
-
-function validationError(
-  path: core.$ZodIssue['path'],
-  message: string,
-): ZodValidationException {
-  return new ZodValidationException(
-    new ZodError([{ code: 'custom', path, message, input: undefined }]),
-  );
 }

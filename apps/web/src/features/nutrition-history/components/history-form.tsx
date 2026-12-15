@@ -21,6 +21,10 @@ import { SaveBar } from '@/components/ui/save-bar';
 import { Textarea } from '@/components/ui/textarea';
 import { UnitInput } from '@/components/ui/unit-input';
 import { YesNoField } from '@/components/ui/yes-no-field';
+import {
+  useClinicTimeZone,
+  useClinicToday,
+} from '@/features/auth/use-clinic-today';
 import { BmiResult } from '@/features/consultations/components/bmi-result';
 import { t } from '@/i18n';
 import { formatDate } from '@/lib/format';
@@ -58,11 +62,13 @@ export function HistoryForm({
   history: NutritionHistory | null;
 }) {
   const save = useSaveNutritionHistory(patient.id);
+  const timeZone = useClinicTimeZone();
+  const today = useClinicToday();
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const { control, handleSubmit } = useForm({
-    resolver: zodResolver(historyFormSchema(patient)),
-    defaultValues: historyFormDefaults(history),
+    resolver: zodResolver(historyFormSchema(patient, timeZone)),
+    defaultValues: historyFormDefaults(history, today),
   });
   const ids = { historyDate: useId(), weight: useId(), height: useId() };
 
@@ -70,7 +76,7 @@ export function HistoryForm({
     control,
     name: ['historyDate', 'weightKg', 'heightM', 'antecedents'],
   });
-  const applicable = visibleAntecedents(patient, historyDateText);
+  const applicable = visibleAntecedents(patient, historyDateText, today);
   const hidden = ANTECEDENT_KEYS.filter((key) => !applicable.includes(key));
   const counts = countAnswers(answers ?? {}, applicable);
 
@@ -224,7 +230,7 @@ export function HistoryForm({
           </div>
           <BmiResult
             bmi={bmi}
-            minor={isMinor(patient.birthDate, onDate ?? undefined)}
+            minor={isMinor(patient.birthDate, onDate ?? today)}
             htmlFor={`${ids.weight} ${ids.height}`}
           />
           <Controller

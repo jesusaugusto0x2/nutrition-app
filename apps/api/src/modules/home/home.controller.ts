@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { ClinicAccess } from '../../common/decorators/clinic-access.decorator';
+import { ClinicTimeZone } from '../../common/decorators/clinic-time-zone.decorator';
 import { CurrentClinic } from '../../common/decorators/current-clinic.decorator';
 import { HomeDto } from './dto/home.dto';
 import { HomeService } from './home.service';
@@ -12,7 +13,7 @@ export class HomeController {
 
   @Get()
   @ZodSerializerDto(HomeDto)
-  get(@CurrentClinic() clinicId: string) {
-    return this.homeService.get(clinicId);
+  get(@CurrentClinic() clinicId: string, @ClinicTimeZone() timeZone: string) {
+    return this.homeService.get(clinicId, timeZone);
   }
 }

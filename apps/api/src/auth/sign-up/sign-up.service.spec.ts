@@ -108,6 +108,25 @@ describe('SignUpService', () => {
       ).resolves.toEqual([{ role: 'owner', clinicName: 'Consultorio Ana' }]);
     });
 
+    it("stores the browser's time zone as the clinic's, Caracas without one", async () => {
+      const [withZone, withoutZone] = [nextEmail(), nextEmail()];
+
+      await service.signUp({ ...input(withZone), timeZone: 'America/Bogota' });
+      await service.signUp(input(withoutZone));
+
+      const zoneOf = async (email: string) => {
+        const [row] = await connection.db
+          .select({ timeZone: clinics.timeZone })
+          .from(memberships)
+          .innerJoin(clinics, eq(clinics.id, memberships.clinicId))
+          .innerJoin(users, eq(users.id, memberships.userId))
+          .where(eq(users.email, email));
+        return row?.timeZone;
+      };
+      await expect(zoneOf(withZone)).resolves.toBe('America/Bogota');
+      await expect(zoneOf(withoutZone)).resolves.toBe('America/Caracas');
+    });
+
     it('normalizes the email before storing it', async () => {
       const email = nextEmail();
 

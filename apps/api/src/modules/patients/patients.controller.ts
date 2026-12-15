@@ -12,6 +12,7 @@ import {
 import type { AuthUser } from '@nutri/schemas';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { ClinicAccess } from '../../common/decorators/clinic-access.decorator';
+import { ClinicTimeZone } from '../../common/decorators/clinic-time-zone.decorator';
 import { CurrentClinic } from '../../common/decorators/current-clinic.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
@@ -83,17 +84,22 @@ export class PatientsController {
 
   @Post()
   @ZodSerializerDto(PatientDto)
-  create(@CurrentClinic() clinicId: string, @Body() body: CreatePatientDto) {
-    return this.patientsService.create(clinicId, body);
+  create(
+    @CurrentClinic() clinicId: string,
+    @ClinicTimeZone() timeZone: string,
+    @Body() body: CreatePatientDto,
+  ) {
+    return this.patientsService.create(clinicId, body, timeZone);
   }
 
   @Patch(':patientId')
   @ZodSerializerDto(PatientDto)
   update(
     @CurrentClinic() clinicId: string,
+    @ClinicTimeZone() timeZone: string,
     @Param() { patientId }: PatientParamsDto,
     @Body() body: UpdatePatientDto,
   ) {
-    return this.patientsService.update(clinicId, patientId, body);
+    return this.patientsService.update(clinicId, patientId, body, timeZone);
   }
 }

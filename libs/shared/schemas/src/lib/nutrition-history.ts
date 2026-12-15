@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   idSchema,
   isoDateSchema,
-  notInFutureDateSchema,
+  notInFutureAnywhereDateSchema,
   optionalTextSchema,
   timestampsSchema,
 } from './common.js';
@@ -96,7 +96,7 @@ const otherPathologySchema = z
  * rejected by the API (it needs the patient's sex and birth date).
  */
 export const upsertNutritionHistorySchema = z.object({
-  historyDate: notInFutureDateSchema,
+  historyDate: notInFutureAnywhereDateSchema,
   weightKg: weightKgSchema.nullable().optional(),
   heightM: heightMSchema.nullable().optional(),
   guide: optionalTextSchema(NUTRITION_HISTORY_GUIDE_MAX_LENGTH),

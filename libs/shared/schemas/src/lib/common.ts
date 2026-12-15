@@ -13,13 +13,60 @@ export const timestampsSchema = z.object({
   updatedAt: isoDateTimeSchema,
 });
 
-/** Today's calendar date in UTC as `YYYY-MM-DD`. */
-export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+/**
+ * Zone used for a clinic created without one, and for every clinic that
+ * existed before clinics had a zone (docs/architecture.md, «Time zones and
+ * calendar dates»).
+ */
+export const DEFAULT_CLINIC_TIME_ZONE = 'America/Caracas';
+
+const IANA_ZONE_NAME = /^[A-Z][A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){1,2}$/;
+
+function isSupportedTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export const notInFutureDateSchema = isoDateSchema.refine(
-  (value) => value <= todayIsoDate(),
+/**
+ * An IANA time zone name such as `America/Caracas`, or `UTC`. Offsets
+ * (`+05:00`) and the `Etc/GMT±N` zones are rejected: they ignore daylight
+ * saving, and `Etc/GMT+4` means UTC−4, an easy mistake. The zone must also
+ * be one `Intl` knows, which holds in Node and in every current browser.
+ */
+export const timeZoneSchema = z
+  .string()
+  .max(64)
+  .refine(
+    (value) =>
+      (value === 'UTC' ||
+        (IANA_ZONE_NAME.test(value) && !value.startsWith('Etc/'))) &&
+      isSupportedTimeZone(value),
+    { error: 'Unknown time zone' },
+  );
+
+/** UTC+14 (Kiribati) is the furthest ahead any zone is. */
+const MAX_UTC_OFFSET_MS = 14 * 60 * 60 * 1000;
+
+/**
+ * The latest calendar date anywhere on Earth at `now` (`YYYY-MM-DD`): the
+ * date in UTC+14. No clinic's «today» can be after it, whatever its zone.
+ */
+export function latestCalendarDateOnEarth(now: Date = new Date()): string {
+  return new Date(now.getTime() + MAX_UTC_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * A calendar date not after today in any time zone. This is only the
+ * zone-free bound a shared schema can check; the exact rule («not after the
+ * clinic's today») needs the clinic's zone, so the API services and the web
+ * forms apply it (`isNotAfterToday` in `@nutri/utils`).
+ */
+export const notInFutureAnywhereDateSchema = isoDateSchema.refine(
+  (value) => value <= latestCalendarDateOnEarth(),
   { error: 'Date cannot be in the future' },
 );
 

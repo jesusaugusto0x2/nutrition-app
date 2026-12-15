@@ -234,6 +234,7 @@ export const es = {
     saved: 'Consulta guardada',
     viewMeasurements: 'Ver control de medidas',
     weightRequired: 'Escriba al menos el peso para poder guardar.',
+    dateFuture: 'La fecha de la consulta no puede ser futura.',
     saveConsultation: 'Guardar consulta',
     today: 'Hoy',
     notFound: 'Consulta no encontrada',

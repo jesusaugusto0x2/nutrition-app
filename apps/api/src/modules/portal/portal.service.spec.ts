@@ -140,6 +140,7 @@ describe('PortalService', () => {
         birthDate: '1992-03-10',
         relationship: 'self',
         clinicName: 'Nutrición Rojas',
+        timeZone: 'America/Caracas',
         invitedByName: 'Carmen Rojas',
       };
       patientAccessService.listProfiles.mockResolvedValue([

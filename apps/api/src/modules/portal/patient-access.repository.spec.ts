@@ -368,6 +368,7 @@ describe('PatientAccessRepository', () => {
           birthDate: '1992-03-10',
           relationship: 'self',
           clinicName: 'Nutrición Rojas',
+          timeZone: 'America/Caracas',
           invitedByName: 'Carmen Rojas',
         },
         {
@@ -377,6 +378,7 @@ describe('PatientAccessRepository', () => {
           birthDate: '1992-03-10',
           relationship: 'self',
           clinicName: 'Centro Equilibrio',
+          timeZone: 'America/Caracas',
           invitedByName: null,
         },
       ]);

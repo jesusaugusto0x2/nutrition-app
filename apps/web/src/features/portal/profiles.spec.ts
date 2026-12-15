@@ -13,6 +13,7 @@ const profile = (patientId: string, firstName: string): PortalProfile => ({
   birthDate: '1990-05-10',
   relationship: 'self',
   clinicName: 'Nutrición Rojas',
+  timeZone: 'America/Caracas',
   invitedByName: 'Laura Rojas',
 });
 
@@ -61,10 +62,24 @@ describe('resolveActiveProfile', () => {
 
 describe('isMinorProfile', () => {
   it('is a minor until the 18th birthday', () => {
-    const child = { birthDate: '2008-06-02' };
+    const child = { birthDate: '2008-06-02', timeZone: 'America/Caracas' };
+    const eve = new Date('2026-06-02T03:59:59Z');
+    const birthday = new Date('2026-06-02T04:00:00Z');
 
-    expect(isMinorProfile(child, '2026-06-01')).toBe(true);
-    expect(isMinorProfile(child, '2026-06-02')).toBe(false);
-    expect(ageOfProfile(child, '2026-06-01')).toBe(17);
+    expect(isMinorProfile(child, eve)).toBe(true);
+    expect(ageOfProfile(child, eve)).toBe(17);
+    expect(isMinorProfile(child, birthday)).toBe(false);
+  });
+
+  it("follows each profile's own clinic zone", () => {
+    const now = new Date('2026-06-02T03:00:00Z');
+    const birthDate = '2008-06-02';
+
+    expect(ageOfProfile({ birthDate, timeZone: 'America/Caracas' }, now)).toBe(
+      17,
+    );
+    expect(ageOfProfile({ birthDate, timeZone: 'Pacific/Auckland' }, now)).toBe(
+      18,
+    );
   });
 });

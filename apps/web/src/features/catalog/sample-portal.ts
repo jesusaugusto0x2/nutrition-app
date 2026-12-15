@@ -10,6 +10,7 @@ export const samplePortalSelf: PortalProfile = {
   birthDate: '1992-04-18',
   relationship: 'self',
   clinicName: 'Nutrición Rojas',
+  timeZone: 'America/Caracas',
   invitedByName: 'Carmen Rojas',
 };
 
@@ -18,6 +19,7 @@ export const samplePortalOtherClinic: PortalProfile = {
   ...samplePortalSelf,
   patientId: '00000000-0000-4000-8000-0000000000b3',
   clinicName: 'Centro Equilibrio',
+  timeZone: 'America/Caracas',
   invitedByName: 'Daniel Suárez',
 };
 
@@ -29,6 +31,7 @@ export const samplePortalGuardian: PortalProfile = {
   birthDate: '2017-02-03',
   relationship: 'guardian',
   clinicName: 'Centro Pediátrico Sur',
+  timeZone: 'America/Caracas',
   invitedByName: null,
 };
 

@@ -1,5 +1,6 @@
 import { idSchema, type PortalProfile } from '@nutri/schemas';
 import { calculateAge, isMinor } from '@nutri/utils';
+import { todayIn } from '@/lib/time-zone';
 
 /**
  * Search params of every portal screen. `patient` picks the active profile;
@@ -53,18 +54,29 @@ export function isGuardian(
   return profile.relationship === 'guardian';
 }
 
-/** Whether the profile's patient is a minor on `today` (pediatric BMI). */
-export function isMinorProfile(
-  profile: Pick<PortalProfile, 'birthDate'>,
-  today?: string,
-): boolean {
-  return isMinor(profile.birthDate, today);
+/**
+ * «Today» in the profile's clinic. Profiles of one account may belong to
+ * clinics in different zones, so there is no single «today» in the portal.
+ */
+export function todayOfProfile(
+  profile: Pick<PortalProfile, 'timeZone'>,
+  now?: Date,
+): string {
+  return todayIn(profile.timeZone, now);
 }
 
-/** Age in completed years on `today`. */
+/** Whether the profile's patient is a minor today (pediatric BMI). */
+export function isMinorProfile(
+  profile: Pick<PortalProfile, 'birthDate' | 'timeZone'>,
+  now?: Date,
+): boolean {
+  return isMinor(profile.birthDate, todayOfProfile(profile, now));
+}
+
+/** Age in completed years today. */
 export function ageOfProfile(
-  profile: Pick<PortalProfile, 'birthDate'>,
-  today?: string,
+  profile: Pick<PortalProfile, 'birthDate' | 'timeZone'>,
+  now?: Date,
 ): number {
-  return calculateAge(profile.birthDate, today);
+  return calculateAge(profile.birthDate, todayOfProfile(profile, now));
 }

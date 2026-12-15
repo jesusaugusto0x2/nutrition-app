@@ -19,6 +19,7 @@ const staff: AuthMe = {
     {
       clinicId: '00000000-0000-4000-8000-000000000002',
       clinicName: 'Nutrición Rojas',
+      timeZone: 'America/Caracas',
       role: 'owner',
     },
   ],
@@ -63,6 +64,7 @@ const portalProfile = {
   birthDate: '1990-05-10',
   relationship: 'self',
   clinicName: 'Nutrición Rojas',
+  timeZone: 'America/Caracas',
   invitedByName: 'Laura Rojas',
 };
 

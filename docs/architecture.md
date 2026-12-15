@@ -154,6 +154,61 @@ Designed and built by the Authentication epic (#8). Details, runbooks and FAQ:
 - **Seed** (`pnpm db:seed`) creates fictional data relative to the current
   date and is repeatable.
 
+## Time zones and calendar dates
+
+Decided on 2026-12-10 (#131). Two kinds of data look alike and must not be
+mixed:
+
+- **Instants** (`created_at`, last access, a sign-in) are `timestamptz` in
+  UTC, and each client shows them in its own local time.
+- **Calendar dates** (`consultations.date`, birth date, history date) are a
+  day somebody wrote down. They have no hour, so there is nothing to convert:
+  «02/06/2026» is the same for everyone.
+
+«Today» is a calendar date, so it depends on a zone, and that zone is **the
+clinic's** (`clinics.time_zone`, an IANA name, default `America/Caracas`),
+never UTC nor the device's. At 21:00 in Caracas UTC is already on the next
+day: before #131 the API accepted a consultation dated tomorrow from 20:00 on.
+
+- **One computation.** `calendarDateIn(timeZone, instant)` and
+  `isNotAfterToday(date, today)` in `@nutri/utils`, used by the API and the
+  web. `Intl` resolves daylight saving. `calculateAge` and `isMinor` take the
+  date they are judged on; they have no default, so nobody gets UTC by
+  accident.
+- **API.** `ClinicAccessGuard` reads the zone in the same query as the
+  membership, and `@ClinicTimeZone()` gives it to a handler. Services turn it
+  into «today» with the injected clock (`clinicToday`,
+  `common/clock/clinic-today.ts`).
+- **«Not in the future» has two layers.** A shared schema does not know the
+  clinic, so `notInFutureAnywhereDateSchema` only rejects what is future in
+  every zone (after the date in UTC+14). Services apply the exact rule with
+  `assertNotAfterClinicToday`, before any lookup, and answer the same 400
+  `VALIDATION_ERROR` with `details[].path` as a schema error. Every new date
+  with this rule needs both.
+- **Web.** Staff screens use `useClinicToday()`, and forms
+  `useClinicTimeZone()` so the rule is judged when it runs, even in a form
+  left open past midnight. The zone comes from the `auth/me` membership.
+  Portal profiles carry their own clinic's zone (`todayOfProfile`): two
+  profiles of one account may be in different zones. Inicio shows the `date`
+  the API answers. The greeting follows the device's hour; it only changes
+  words.
+- **Initial value.** Creating a clinic (sign-up, onboarding) sends the
+  browser's zone. One that is not accepted counts as absent, on both sides,
+  and the clinic starts in the default: an odd device never blocks creating
+  a clinic.
+- **Changing it.** `PATCH /api/clinic/settings { timeZone }`, owner only (403
+  otherwise). It is strict: an unknown zone answers 400. No screen offers it
+  yet (#142). Changing the zone rewrites nothing; stored dates stay as
+  written.
+- **Accepted names** (`timeZoneSchema`): `Area/Location` names known to
+  `Intl`, and `UTC`. Offsets (`-04:00`) and `Etc/…` are rejected: they ignore
+  daylight saving, and `Etc/GMT+4` means UTC−4.
+
+Rejected: sending the browser's zone or date with every request. It puts a
+business rule in every client, a travelling nutritionist or a wrong device
+setting would see a different «Consultas de hoy» than the rest of the clinic,
+and server-side jobs would have no zone at all.
+
 ## Shared contract
 
 `@nutri/schemas` is the single source of truth for API shapes. The API
