@@ -1,4 +1,4 @@
-import type { Consultation, Patient } from '@nutri/schemas';
+import type { Consultation, Patient, PatientListItem } from '@nutri/schemas';
 import type { PatientSummary } from '@/features/patients/components/patient-row';
 
 /** Fictional patients and consultations for the dev-only catalog. */
@@ -18,6 +18,14 @@ export const samplePatient: Patient = {
   address: null,
   archivedAt: null,
   ...timestamps,
+};
+
+export const sampleArchived: PatientListItem = {
+  ...samplePatient,
+  archivedAt: '2026-12-10T15:00:00.000Z',
+  lastConsultation: { date: '2026-06-02', weightKg: 66.9 },
+  currentWeight: 66.9,
+  trendWeightKg: -1.7,
 };
 
 export const sampleMinor: Patient = {

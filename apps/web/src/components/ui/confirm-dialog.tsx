@@ -1,4 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -6,28 +7,34 @@ import { cn } from '@/lib/utils';
 /**
  * Confirmation dialog for destructive or otherwise consequential actions.
  * Cancel is the safe default and stays enabled; the confirm button carries
- * the danger styling. Labels arrive as props so the dialog stays generic.
+ * the danger styling unless the action can be undone (`tone="primary"`,
+ * e.g. archiving). Labels arrive as props so the dialog stays generic.
  */
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   children,
+  note,
   confirmLabel,
   cancelLabel,
   onConfirm,
   busy = false,
+  tone = 'danger',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   /** The consequence, e.g. what exactly will stop being visible. */
   children: ReactNode;
+  /** A side effect worth its own line, in amber under the consequence. */
+  note?: { icon: LucideIcon; text: ReactNode };
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
   /** Disables both buttons while the action runs. */
   busy?: boolean;
+  tone?: 'danger' | 'primary';
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -46,6 +53,12 @@ export function ConfirmDialog({
           <Dialog.Description className="m-0 mt-2 text-muted-foreground">
             {children}
           </Dialog.Description>
+          {note && (
+            <p className="m-0 mt-3 flex items-start gap-2 text-amber">
+              <note.icon aria-hidden className="mt-0.5 size-4.5 flex-none" />
+              <span>{note.text}</span>
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <Button
               variant="secondary"
@@ -54,7 +67,7 @@ export function ConfirmDialog({
             >
               {cancelLabel}
             </Button>
-            <Button variant="danger" disabled={busy} onClick={onConfirm}>
+            <Button variant={tone} disabled={busy} onClick={onConfirm}>
               {confirmLabel}
             </Button>
           </div>

@@ -2,12 +2,14 @@ import {
   patientListItemSchema,
   patientSchema,
   type CreatePatientInput,
+  type PatientListStatus,
   type UpdatePatientInput,
 } from '@nutri/schemas';
 import {
   queryOptions,
   useMutation,
   useQueryClient,
+  useSuspenseQuery,
 } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiClient } from '@/lib/api-client';
@@ -15,7 +17,11 @@ import { apiClient } from '@/lib/api-client';
 export const patientKeys = {
   all: ['patients'] as const,
   detail: (patientId: string) => [...patientKeys.all, patientId] as const,
-  list: (q?: string) => [...patientKeys.all, 'list', { q }] as const,
+  /** Every search of one list: the everyday one or «Archivados» (#130). */
+  lists: (status: PatientListStatus) =>
+    [...patientKeys.all, 'list', status] as const,
+  list: (q?: string, status: PatientListStatus = 'active') =>
+    [...patientKeys.lists(status), { q }] as const,
 };
 
 /**
@@ -35,12 +41,33 @@ export function patientListQueryOptions(q?: string) {
   });
 }
 
+/** Archived patients, for the «Archivados» view and its count (#130). */
+export function archivedPatientsQueryOptions() {
+  return queryOptions({
+    queryKey: patientKeys.list(undefined, 'archived'),
+    queryFn: () =>
+      apiClient.get(
+        '/clinic/patients?status=archived',
+        z.array(patientListItemSchema),
+      ),
+  });
+}
+
 export function patientQueryOptions(patientId: string) {
   return queryOptions({
     queryKey: patientKeys.detail(patientId),
     queryFn: () =>
       apiClient.get(`/clinic/patients/${patientId}`, patientSchema),
   });
+}
+
+/**
+ * Whether the profile is only to read. The web never edits an archived
+ * patient: restore them first (docs/patients.md, #130).
+ */
+export function useIsPatientArchived(patientId: string): boolean {
+  const { data: patient } = useSuspenseQuery(patientQueryOptions(patientId));
+  return patient.archivedAt !== null;
 }
 
 /** Both writes invalidate every patients query: the detail key is nested

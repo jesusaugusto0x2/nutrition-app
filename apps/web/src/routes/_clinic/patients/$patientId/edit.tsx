@@ -3,6 +3,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
 import { NotFoundState } from '@/components/not-found-state';
 import { patientQueryOptions } from '@/features/patients/api';
+import { requireActivePatient } from '@/features/patients/guards';
 import { PatientForm } from '@/features/patients/components/patient-form';
 import { t } from '@/i18n';
 import { ApiClientError } from '@/lib/api-client';
@@ -10,9 +11,7 @@ import { ApiClientError } from '@/lib/api-client';
 export const Route = createFileRoute('/_clinic/patients/$patientId/edit')({
   loader: async ({ context, params }) => {
     try {
-      await context.queryClient.ensureQueryData(
-        patientQueryOptions(params.patientId),
-      );
+      await requireActivePatient(context.queryClient, params.patientId);
     } catch (error) {
       // Unknown ids, ids from another clinic and malformed ids all mean
       // "not found" to the user.

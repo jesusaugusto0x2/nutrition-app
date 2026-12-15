@@ -37,9 +37,9 @@ export function consultationsQueryOptions(patientId: string) {
  * keys nest under it, and the list and profile build weight summaries from
  * them), Inicio's today list, and the portal, which the same account may
  * also use as a guardian. Active queries refetch; the rest refetch when
- * shown again.
+ * shown again. Archiving and restoring a patient changes the same caches.
  */
-function invalidateConsultationViews(queryClient: QueryClient) {
+export function invalidateConsultationViews(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: patientKeys.all }),
     queryClient.invalidateQueries({ queryKey: homeKeys.all }),

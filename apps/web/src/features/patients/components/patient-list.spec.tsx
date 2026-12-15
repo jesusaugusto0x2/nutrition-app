@@ -58,6 +58,9 @@ const nuevo = item('4', 'Mateo', 'Herrera');
 function stubPatients(searches: Record<string, PatientListItem[]> = {}) {
   const fetchMock = vi.fn((path: string) => {
     const url = new URL(path, 'http://localhost');
+    if (url.searchParams.get('status') === 'archived') {
+      return Promise.resolve(new Response('[]'));
+    }
     const q = url.searchParams.get('q');
     const body = q === null ? [ana, jose, laura, nuevo] : (searches[q] ?? []);
     return Promise.resolve(new Response(JSON.stringify(body)));

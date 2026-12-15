@@ -20,6 +20,7 @@ export const portalAccessCatalog = {
     accessesAndPending: '5 · Varios accesos activos + una invitación pendiente',
     accessesOnly: '6 · Varios accesos activos, sin pendiente',
     assistant: '7 · Vista de asistente (sin controles)',
+    archived: '8 · Paciente archivado: en pausa',
   },
 };
 

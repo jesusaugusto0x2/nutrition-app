@@ -1,3 +1,10 @@
+import type { PatientSex } from '@nutri/schemas';
+
+/** Spanish words that agree with the patient: «archivada» / «archivado». */
+function gendered(sex: PatientSex, female: string, male: string): string {
+  return sex === 'female' ? female : male;
+}
+
 /**
  * Spanish UI texts. Every user-facing string lives here, keyed in English.
  * Components read them through `t` (see ./index.ts); never hardcode visible
@@ -148,7 +155,58 @@ export const es = {
       trend: 'Tendencia',
     },
     newPatient: 'Nuevo paciente',
-    editPatient: 'Editar',
+    moreActions: 'Más acciones',
+    closeMenu: 'Cerrar',
+    editPatient: 'Editar datos del paciente',
+    /** Archiving and restoring (#130). Gendered words follow the sex. */
+    archive: {
+      action: 'Archivar paciente',
+      confirmTitle: (name: string) => `¿Archivar a ${name}?`,
+      confirmDescription: (sex: PatientSex) =>
+        `Dejará de aparecer en la lista, la búsqueda e Inicio. No se borra nada: puedes ${gendered(sex, 'restaurarla', 'restaurarlo')} cuando quieras.`,
+      confirmPortal: (sex: PatientSex) =>
+        `Mientras esté ${gendered(sex, 'archivada', 'archivado')}, nadie podrá ver su progreso en el portal.`,
+      confirm: 'Archivar',
+      cancel: 'Cancelar',
+      failed: 'No pudimos archivar al paciente.',
+      done: (name: string) => `${name} se archivó`,
+      doneDescription: 'Ya no aparece en la lista, la búsqueda ni Inicio.',
+    },
+    restore: {
+      action: 'Restaurar',
+      actionOf: (name: string) => `Restaurar a ${name}`,
+      confirmTitle: (name: string) => `¿Restaurar a ${name}?`,
+      confirmDescription:
+        'Volverá a aparecer en la lista, la búsqueda e Inicio, con todas sus consultas, notas e historia.',
+      confirmPortal:
+        'Su acceso al portal vuelve a funcionar sin una nueva invitación.',
+      failed: 'No pudimos restaurar al paciente.',
+      tryAgain: 'Inténtalo de nuevo.',
+      done: (name: string) => `${name} volvió a tu lista de pacientes`,
+    },
+    archived: {
+      title: 'Archivados',
+      link: 'Pacientes archivados',
+      linkWithCount: (count: number) => `Pacientes archivados (${count})`,
+      backToArchived: 'Volver a archivados',
+      count: (count: number) =>
+        count === 1 ? '1 paciente' : `${count} pacientes`,
+      none: 'Sin pacientes archivados',
+      hint: 'No aparecen en la lista, la búsqueda ni Inicio. No se borró nada.',
+      hintReadOnly:
+        'No aparecen en la lista, la búsqueda ni Inicio. Solo la dueña o una nutricionista pueden restaurarlos.',
+      archivedOn: 'Archivado el',
+      archivedOnDate: (sex: PatientSex, date: string) =>
+        `${gendered(sex, 'Archivada', 'Archivado')} el ${date}`,
+      emptyTitle: 'No hay pacientes archivados',
+      emptyDescription:
+        'Cuando archives a alguien desde su ficha, aparecerá aquí. Archivar no borra nada y puedes restaurar cuando quieras.',
+      banner: 'Paciente archivado',
+      bannerDescription: (date: string) =>
+        `Desde el ${date}. No aparece en la lista, la búsqueda ni Inicio. Su historia y sus consultas siguen aquí, solo para leer.`,
+      bannerReadOnly: (sex: PatientSex) =>
+        `Solo la dueña o una nutricionista pueden ${gendered(sex, 'restaurarla', 'restaurarlo')}.`,
+    },
     form: {
       createTitle: 'Nuevo paciente',
       editTitle: 'Editar paciente',
@@ -251,6 +309,9 @@ export const es = {
     intro: (date: string) =>
       `Se llenó el ${date} · puede editarla cuando quiera`,
     introEmpty: 'Aún no se ha llenado. Complétela en la primera consulta.',
+    /** Archived patients: the same history, only to read (#130). */
+    filledOn: (date: string) => `Se llenó el ${date}`,
+    emptyReadOnly: 'La historia nutricional no se llenó.',
     save: 'Guardar historia',
     saving: 'Guardando…',
     saved: 'Historia nutricional guardada.',
@@ -262,7 +323,7 @@ export const es = {
       age: 'Edad',
       sex: 'Sexo',
       editHint:
-        'Nombre, dirección, teléfono y nacimiento se editan con «Editar» en la ficha.',
+        'Nombre, dirección, teléfono y nacimiento se editan en «Más acciones» de la ficha.',
     },
     weightHeight: {
       title: 'Peso y talla',
@@ -423,6 +484,11 @@ export const es = {
       `${name} dejará de ver el progreso de ${patientFirstName} en el portal desde ahora. Sus otros perfiles, si los tiene, no cambian. Puedes volver a invitar a esta persona cuando quieras.`,
     revokeConfirm: 'Revocar acceso',
     goBack: 'No, volver',
+    paused: 'En pausa',
+    pausedAccess: (firstName: string, sex: PatientSex) =>
+      `Nadie puede ver el progreso de ${firstName} en el portal mientras esté ${gendered(sex, 'archivada', 'archivado')}. Al ${gendered(sex, 'restaurarla', 'restaurarlo')}, el acceso vuelve sin una nueva invitación.`,
+    pausedInvitation: (sex: PatientSex) =>
+      `El enlace de la invitación no funciona mientras esté ${gendered(sex, 'archivada', 'archivado')}. Al ${gendered(sex, 'restaurarla', 'restaurarlo')}, vuelve a servir hasta que venza.`,
     pendingSentEmail: (relationship: string, sent: string, expires: string) =>
       `${relationship} · enviada el ${sent} · vence el ${expires}`,
     pendingSentLink: (relationship: string, sent: string, expires: string) =>
