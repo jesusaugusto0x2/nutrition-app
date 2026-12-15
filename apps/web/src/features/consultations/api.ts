@@ -4,13 +4,16 @@ import {
   type UpdateConsultationInput,
 } from '@nutri/schemas';
 import {
+  type QueryClient,
   queryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiClient } from '@/lib/api-client';
+import { homeKeys } from '@/features/home/api';
 import { patientKeys } from '@/features/patients/api';
+import { portalKeys } from '@/features/portal/api';
 
 export const consultationKeys = {
   byPatient: (patientId: string) =>
@@ -30,10 +33,20 @@ export function consultationsQueryOptions(patientId: string) {
 }
 
 /**
- * Both writes invalidate `patientKeys.all`: the consultation keys nest under
- * it, and the patient list and profile show weight summaries built from
- * consultations, so everything refetches after a save.
+ * Every cache that shows consultations: `patientKeys.all` (the consultation
+ * keys nest under it, and the list and profile build weight summaries from
+ * them), Inicio's today list, and the portal, which the same account may
+ * also use as a guardian. Active queries refetch; the rest refetch when
+ * shown again.
  */
+function invalidateConsultationViews(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: patientKeys.all }),
+    queryClient.invalidateQueries({ queryKey: homeKeys.all }),
+    queryClient.invalidateQueries({ queryKey: portalKeys.all }),
+  ]);
+}
+
 export function useCreateConsultation(patientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -43,8 +56,7 @@ export function useCreateConsultation(patientId: string) {
         body,
         consultationSchema,
       ),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: patientKeys.all }),
+    onSuccess: () => invalidateConsultationViews(queryClient),
   });
 }
 
@@ -60,7 +72,26 @@ export function useUpdateConsultation(
         body,
         consultationSchema,
       ),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: patientKeys.all }),
+    onSuccess: () => invalidateConsultationViews(queryClient),
+  });
+}
+
+/**
+ * Soft-deletes the consultation (`DELETE`, 204). The API has no restore
+ * endpoint, so there is no undo. `onSuccess` resolves after the active
+ * queries refetched: the caller navigates only once the profile's data no
+ * longer has the consultation.
+ */
+export function useDeleteConsultation(
+  patientId: string,
+  consultationId: string,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiClient.delete(
+        `/clinic/patients/${patientId}/consultations/${consultationId}`,
+      ),
+    onSuccess: () => invalidateConsultationViews(queryClient),
   });
 }
