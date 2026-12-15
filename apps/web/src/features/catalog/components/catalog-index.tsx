@@ -28,6 +28,7 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['chips', components.chips],
       ['google-button', components.googleButton],
       ['or-separator', components.orSeparator],
+      ['action-menu', components.actionMenu],
     ],
   },
   {
@@ -51,6 +52,7 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['avatar', components.avatar],
       ['patient-header', components.patientHeader],
       ['patient-row', components.patientRow],
+      ['archived', components.archived],
       ['trend', components.trend],
       ['classification', components.classification],
       ['diff', components.diff],
@@ -73,6 +75,8 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['coming-soon-card', components.comingSoonCard],
       ['save-bar', components.saveBar],
       ['confirm-dialog', components.confirmDialog],
+      ['floating-notice', components.floatingNotice],
+      ['empty-page', components.emptyPage],
     ],
   },
   {
