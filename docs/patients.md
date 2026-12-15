@@ -269,10 +269,9 @@ change against the one before (§9.5).
 
 ### Archiving a patient (#130)
 
-**Status: API implemented; the web part waits for its design** (where the
-action lives in the profile, confirmation text, the «Archivados» view and
-the archived profile state). Product decision: the owner's comment on #130
-(2026-12-10).
+**Status: implemented** (API and web). Product decision: the owner's comment
+on #130 (2026-12-10). Design boards: `Archivar-*`, `Ficha-archivada-*`,
+`Archivados-*` and `Restaurar-*`.
 
 Archiving hides a patient from everyday use without deleting anything, and
 it can be undone. It is not a delete: `deleted_at` stays for real soft
@@ -323,9 +322,9 @@ with the patient and come back on restore.
 **Writes while archived are allowed.** Editing the patient
 (`PATCH /patients/:id`), consultations, notes and the history keep working;
 nothing in the data model makes them unsafe, and blocking them would only
-add 409s to handle. The design decides whether the archived profile offers
-them; the API does not need to change for either choice. Portal
-invitations are the exception (below).
+add 409s to handle. The web does not offer them: the design makes the
+archived profile read-only (below). Portal invitations are the exception,
+refused by the API too.
 
 **Portal** (decided in #130; see [portal.md](portal.md)):
 
@@ -348,8 +347,8 @@ invitations are the exception (below).
 **Storage:** nullable `patients.archived_at` (`timestamptz`), migration
 `0007_patient_archived_at`; no index (every query already filters by
 `clinic_id`, which is indexed). The seed adds Rosa Villalobos, an archived
-patient of the first clinic with two old consultations, for the future
-«Archivados» view.
+patient of the first clinic with two old consultations, so the «Archivados»
+view has data.
 
 **Specs:** repository on PGlite (archive keeps the first time and
 `updated_at`, restore, list/search by status, recent and count exclusion,
@@ -358,6 +357,38 @@ portal (grants hidden and back on restore, invitation lookup, create and
 resend refused, acceptance refused) and HTTP (`app.module.spec`: the whole
 flow, another clinic's patient answers exactly like a missing one and is
 not written, assistants 403, CSRF).
+
+**Web:**
+
+- **«Más acciones» (`ActionMenu`) replaces the «Editar» button** of the
+  profile card and holds «Editar datos del paciente» and «Archivar
+  paciente»: a menu from `md`, a bottom sheet on phones. Assistants only get
+  the first one. The rule is `canManagePatients` (`features/auth/clinic-role.ts`),
+  shared with the portal access card.
+- **Archiving asks first (`ConfirmDialog` with `tone="primary"`)** because it
+  can be undone; red stays for what cannot. The line about the portal shows
+  only when somebody has access.
+- **Then the user lands on the list with a `FloatingNotice`** and a
+  «Restaurar» that works as undo, without a second confirmation. The history
+  entry stores only `archivedPatientId`: the browser keeps it after sign-out,
+  so it must never carry a name. The notice is sticky at the end of the
+  column rather than fixed, so it never covers the last row.
+- **An archived profile is only to read.** The banner says since when and
+  offers «Restaurar» (assistants read who can). No tab shows an edit, a new
+  consultation, a note form or a portal action (`useIsPatientArchived`), and
+  Historia nutricional shows its answers as text (`HistoryReadOnly`) instead
+  of disabled fields. A link to one of the forms redirects to the profile
+  (`requireActivePatient`).
+- **«Acceso al portal» reads «En pausa»** and says that access comes back on
+  restore. A pending invitation says its link does not work meanwhile.
+- **`/patients/archivados`** is linked below the patient list with its count,
+  which comes from the same query the view uses. Restoring there asks first
+  and stays on the view, so several patients can be restored in a row.
+- **Caches** (`features/patients/archive.ts`): the two lists have separate
+  keys (`patientKeys.lists(status)`). The answer of the API is applied first
+  (the patient leaves their list, the profile gets `archivedAt`), then
+  `invalidateConsultationViews` refetches every view of patients, Inicio and
+  the portal. Without the first step the patient would flash in the list.
 
 ## Nutrition history
 
@@ -452,7 +483,7 @@ history and stays on the tab with «Historia nutricional guardada.».
 - **Personal data is not editable here.** The design repeats name,
   address, phone, birth date and sex as inputs, but they are the patient's
   fields: the form shows the age on the history date (computed) and the
-  sex, and a line points to «Editar» in the profile (#78). The patient
+  sex, and a line points to «Más acciones» in the profile (#78, #130). The patient
   frame above the tabs already shows the rest.
 - **Antecedents** list only the keys that apply on the typed history date
   (`visibleAntecedents`, reusing `applicableAntecedents`), with the

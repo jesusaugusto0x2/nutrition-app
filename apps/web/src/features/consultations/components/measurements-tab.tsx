@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { EvolutionChart } from '@/components/ui/evolution-chart';
 import { FilterChips } from '@/components/ui/filter-chips';
 import { Pagination, pageWindow } from '@/components/ui/pagination';
+import { useIsPatientArchived } from '@/features/patients/api';
 import { t } from '@/i18n';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -50,7 +51,8 @@ const lengthColumns = chartedColumns.slice(1);
  * measurement, then every consultation with its change against the one
  * before and the total change. Phones chart one measurement at a time,
  * chosen with chips; wider screens chart weight and the four measurements
- * at once. «Editar» opens the consultation form (#79).
+ * at once. «Editar» opens the consultation form (#79). An archived patient's
+ * records are only to read (#130).
  */
 export function MeasurementsTab({ patientId }: { patientId: string }) {
   const { data: consultations } = useSuspenseQuery(
@@ -58,7 +60,11 @@ export function MeasurementsTab({ patientId }: { patientId: string }) {
   );
   const [metric, setMetric] = useState<MeasureKey>('weightKg');
   const [page, setPage] = useState(1);
+  const readOnly = useIsPatientArchived(patientId);
 
+  if (consultations.length === 0 && readOnly) {
+    return <EmptyState>{t.consultations.empty}</EmptyState>;
+  }
   if (consultations.length === 0) {
     return (
       <EmptyState
@@ -174,13 +180,13 @@ export function MeasurementsTab({ patientId }: { patientId: string }) {
               {t.measurementsTab.recordsHint}
             </p>
           </div>
-          {newConsultation('hidden md:inline-flex')}
+          {!readOnly && newConsultation('hidden md:inline-flex')}
         </div>
 
         <RecordCards
           consultations={consultations}
           range={[start, end]}
-          editAction={editAction}
+          editAction={readOnly ? undefined : editAction}
           className="md:hidden"
         />
         <TotalChangeCard consultations={consultations} className="md:hidden" />
@@ -188,7 +194,7 @@ export function MeasurementsTab({ patientId }: { patientId: string }) {
           <RecordsTable
             consultations={consultations}
             range={[start, end]}
-            editAction={editAction}
+            editAction={readOnly ? undefined : editAction}
           />
         </div>
 
@@ -201,7 +207,7 @@ export function MeasurementsTab({ patientId }: { patientId: string }) {
         />
       </section>
 
-      {newConsultation('w-full md:hidden')}
+      {!readOnly && newConsultation('w-full md:hidden')}
     </div>
   );
 }

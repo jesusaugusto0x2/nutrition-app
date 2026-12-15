@@ -10,7 +10,7 @@ import {
 import { ANTECEDENT_KEYS } from '@nutri/schemas';
 import { calculateAge, calculateBmi, isMinor } from '@nutri/utils';
 import { CheckIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { ComputedValue } from '@/components/ui/computed-value';
@@ -43,6 +43,7 @@ import {
   pathologyProblem,
   visibleAntecedents,
 } from '../history-form-schema';
+import { HistorySection } from './history-section';
 
 const FORM_ID = 'nutrition-history-form';
 
@@ -139,7 +140,7 @@ export function HistoryForm({
       )}
 
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Section title={t.nutritionHistory.personal.title}>
+        <HistorySection title={t.nutritionHistory.personal.title}>
           <div className="grid gap-4 md:grid-cols-3">
             <Controller
               name="historyDate"
@@ -185,9 +186,9 @@ export function HistoryForm({
           <p className="m-0 text-meta text-muted-foreground">
             {t.nutritionHistory.personal.editHint}
           </p>
-        </Section>
+        </HistorySection>
 
-        <Section title={t.nutritionHistory.weightHeight.title}>
+        <HistorySection title={t.nutritionHistory.weightHeight.title}>
           <div className="grid grid-cols-2 gap-3">
             <Controller
               name="weightKg"
@@ -252,10 +253,10 @@ export function HistoryForm({
               </FormField>
             )}
           />
-        </Section>
+        </HistorySection>
       </div>
 
-      <Section title={t.nutritionHistory.diagnosis.title}>
+      <HistorySection title={t.nutritionHistory.diagnosis.title}>
         <div className="grid gap-5 md:grid-cols-2">
           {(['clinicalDiagnosis', 'nutritionalDiagnosis'] as const).map(
             (name) => (
@@ -285,9 +286,9 @@ export function HistoryForm({
             ),
           )}
         </div>
-      </Section>
+      </HistorySection>
 
-      <Section
+      <HistorySection
         title={t.nutritionHistory.antecedents.title}
         aside={
           <span className="font-bold text-primary">
@@ -360,9 +361,9 @@ export function HistoryForm({
             )}
           />
         </div>
-      </Section>
+      </HistorySection>
 
-      <Section title={t.nutritionHistory.observations}>
+      <HistorySection title={t.nutritionHistory.observations}>
         <Controller
           name="observations"
           control={control}
@@ -376,7 +377,7 @@ export function HistoryForm({
             />
           )}
         />
-      </Section>
+      </HistorySection>
 
       <div className="hidden justify-end md:flex">
         <Button type="submit" size="lg" disabled={save.isPending}>
@@ -391,32 +392,6 @@ export function HistoryForm({
         className="-mx-5 md:hidden"
       />
     </form>
-  );
-}
-
-function Section({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  const titleId = useId();
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4 rounded-card border bg-surface px-6 py-5.5"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id={titleId} className="m-0 text-section font-bold">
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
   );
 }
 

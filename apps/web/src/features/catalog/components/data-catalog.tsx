@@ -26,6 +26,11 @@ import {
 } from '@/features/consultations/components/record-cards';
 import { RecordsTable } from '@/features/consultations/components/records-table';
 import type { RecordValues } from '@/features/consultations/record-draft';
+import { ArchivedBanner } from '@/features/patients/components/archived-banner';
+import {
+  ArchivedCard,
+  ArchivedTable,
+} from '@/features/patients/components/archived-patients';
 import { PatientHeader } from '@/features/patients/components/patient-header';
 import {
   PatientRow,
@@ -36,6 +41,7 @@ import { formatQuantityChange, formatQuantityWithUnit } from '@/lib/format';
 import { parseDecimalInput } from '@/lib/parse';
 import { todayIn } from '@/lib/time-zone';
 import {
+  sampleArchived,
   sampleConsultations,
   sampleMinor,
   samplePatient,
@@ -54,6 +60,7 @@ export function DataCatalog() {
       <AvatarSection />
       <PatientHeaderSection />
       <PatientRowSection />
+      <ArchivedSection />
       <BadgesSection />
       <DiffSection />
       <StatSection />
@@ -194,6 +201,38 @@ function PatientRowSection() {
       </div>
       <CatalogRow label={samples.rowVariants.table} className="block">
         <PatientTable today={today} summaries={sampleSummaries} />
+      </CatalogRow>
+    </CatalogSection>
+  );
+}
+
+function ArchivedSection() {
+  const today = todayIn(DEFAULT_CLINIC_TIME_ZONE);
+  const { archivedStates } = samples;
+  const noop = () => undefined;
+  return (
+    <CatalogSection id="archived" title={components.archived}>
+      {[true, false].map((canRestore) => (
+        <CatalogRow
+          key={String(canRestore)}
+          label={canRestore ? archivedStates.manager : archivedStates.assistant}
+          className="flex-col items-stretch"
+        >
+          <ArchivedBanner
+            archivedAt={sampleArchived.archivedAt ?? ''}
+            sex={sampleArchived.sex}
+            canRestore={canRestore}
+            onRestore={noop}
+          />
+          <ArchivedTable
+            today={today}
+            patients={[sampleArchived]}
+            onRestore={canRestore ? noop : undefined}
+          />
+        </CatalogRow>
+      ))}
+      <CatalogRow label={archivedStates.card} className="block max-w-[390px]">
+        <ArchivedCard today={today} patient={sampleArchived} onRestore={noop} />
       </CatalogRow>
     </CatalogSection>
   );

@@ -15,7 +15,7 @@ import {
 } from '@testing-library/react';
 import { Suspense } from 'react';
 import { t } from '@/i18n';
-import { canManagePortalAccess, PortalAccessCard } from './portal-access-card';
+import { PortalAccessCard } from './portal-access-card';
 import { rowInitials } from './portal-access-panel';
 
 const texts = t.portalAccess;
@@ -449,15 +449,6 @@ describe('PortalAccessCard', () => {
     renderCard();
 
     expect(await screen.findByText(texts.loadFailed)).toBeInTheDocument();
-  });
-});
-
-describe('canManagePortalAccess', () => {
-  it('lets owners and nutritionists manage, not assistants', () => {
-    expect(canManagePortalAccess(me('owner'))).toBe(true);
-    expect(canManagePortalAccess(me('nutritionist'))).toBe(true);
-    expect(canManagePortalAccess(me('assistant'))).toBe(false);
-    expect(canManagePortalAccess(null)).toBe(false);
   });
 });
 

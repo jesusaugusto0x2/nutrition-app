@@ -23,6 +23,11 @@ export interface PortalAccessPanelProps {
   invitation: PortalInvitation | null;
   /** Owners and nutritionists manage access; assistants only see it. */
   canManage: boolean;
+  /**
+   * Archived patient (#130): the portal hides them, so the card says access
+   * is paused and offers no action (the API refuses invitations anyway).
+   */
+  archived?: boolean;
   /** Whether the API emails the link (`emailAuthEnabled`). */
   emailEnabled: boolean;
   /** The create/resend response, held only until «Listo». */
@@ -53,12 +58,13 @@ export function PortalAccessPanel(props: PortalAccessPanelProps) {
   const {
     accesses,
     invitation,
-    canManage,
+    archived = false,
     emailEnabled,
-    issued,
-    inviting,
     actionFailed,
   } = props;
+  const canManage = props.canManage && !archived;
+  const issued = archived ? null : props.issued;
+  const inviting = props.inviting && !archived;
   const { portalAccess: texts } = t;
   const [accessToRevoke, setAccessToRevoke] = useState<PortalAccess | null>(
     null,
@@ -74,10 +80,12 @@ export function PortalAccessPanel(props: PortalAccessPanelProps) {
       ? { label: texts.newInvitation, tone: 'info' }
       : empty
         ? { label: texts.noAccess, tone: 'neutral' }
-        : {
-            label: texts.counts(accesses.length, invitation ? 1 : 0),
-            tone: invitation ? 'amber' : 'primary',
-          };
+        : archived
+          ? { label: texts.paused, tone: 'neutral' }
+          : {
+              label: texts.counts(accesses.length, invitation ? 1 : 0),
+              tone: invitation ? 'amber' : 'primary',
+            };
 
   return (
     <section
@@ -133,6 +141,14 @@ export function PortalAccessPanel(props: PortalAccessPanelProps) {
         </div>
       ) : (
         <>
+          {archived && accesses.length > 0 && (
+            <p className="m-0">
+              {texts.pausedAccess(props.patientFirstName, props.patientSex)}
+            </p>
+          )}
+          {archived && invitation && (
+            <p className="m-0">{texts.pausedInvitation(props.patientSex)}</p>
+          )}
           <ul className="m-0 flex list-none flex-col p-0">
             {accesses.map((access) => (
               <AccessRow

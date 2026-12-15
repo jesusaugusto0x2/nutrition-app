@@ -7,6 +7,7 @@ import { NotFoundState } from '@/components/not-found-state';
 import { consultationsQueryOptions } from '@/features/consultations/api';
 import { ConsultationForm } from '@/features/consultations/components/consultation-form';
 import { patientQueryOptions } from '@/features/patients/api';
+import { requireActivePatient } from '@/features/patients/guards';
 import { patientFullName } from '@/features/patients/patient-name';
 import { t } from '@/i18n';
 import { ApiClientError } from '@/lib/api-client';
@@ -18,9 +19,7 @@ export const Route = createFileRoute(
   loader: async ({ context, params }) => {
     try {
       await Promise.all([
-        context.queryClient.ensureQueryData(
-          patientQueryOptions(params.patientId),
-        ),
+        requireActivePatient(context.queryClient, params.patientId),
         context.queryClient.ensureQueryData(
           consultationsQueryOptions(params.patientId),
         ),

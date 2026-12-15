@@ -1,4 +1,5 @@
 import {
+  ArchiveIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -7,6 +8,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
 import { ChoiceField } from '@/components/ui/choice-field';
 import { FilterChips } from '@/components/ui/filter-chips';
@@ -28,6 +30,7 @@ export function ActionsCatalog() {
       <ChipsSection />
       <GoogleSection />
       <OrSeparatorSection />
+      <ActionMenuSection />
     </>
   );
 }
@@ -182,6 +185,32 @@ function GoogleSection() {
         <p className="m-0 text-center text-sm text-muted-foreground">
           {t.google.signUpHint}
         </p>
+      </div>
+    </CatalogSection>
+  );
+}
+
+function ActionMenuSection() {
+  return (
+    <CatalogSection id="action-menu" title={components.actionMenu}>
+      <div>
+        <ActionMenu
+          label={t.patients.moreActions}
+          title={samples.fullNamePlaceholder}
+          closeLabel={t.patients.closeMenu}
+          items={[
+            {
+              label: t.patients.editPatient,
+              icon: PencilIcon,
+              onSelect: () => undefined,
+            },
+            {
+              label: t.patients.archive.action,
+              icon: ArchiveIcon,
+              onSelect: () => undefined,
+            },
+          ]}
+        />
       </div>
     </CatalogSection>
   );

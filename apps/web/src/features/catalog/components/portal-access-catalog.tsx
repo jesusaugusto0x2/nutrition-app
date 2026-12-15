@@ -63,6 +63,7 @@ const variants: [label: string, props: Partial<PortalAccessPanelProps>][] = [
       canManage: false,
     },
   ],
+  [states.archived, { accesses: sampleAccesses, archived: true }],
 ];
 
 export function PortalAccessSection() {
