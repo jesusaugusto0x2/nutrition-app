@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 /**
  * Spec 14: search field with a magnifier inside. Filtering is the caller's
  * job, with `matchesSearch` from `@/lib/parse` (ignores case and accents).
+ * The browser's own clear button is recolored in `globals.css`.
  */
 function SearchInput({
   className,
