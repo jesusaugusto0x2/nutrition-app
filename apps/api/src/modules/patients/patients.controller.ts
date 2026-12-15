@@ -9,9 +9,11 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import type { AuthUser } from '@nutri/schemas';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { ClinicAccess } from '../../common/decorators/clinic-access.decorator';
 import { CurrentClinic } from '../../common/decorators/current-clinic.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
   CreatePatientDto,
   PatientDto,
@@ -54,6 +56,29 @@ export class PatientsController {
     @Param() { patientId }: PatientParamsDto,
   ) {
     await this.patientsService.recordView(clinicId, patientId);
+  }
+
+  /** Hides the patient everywhere but its own profile; restorable. */
+  @Post(':patientId/archive')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(PatientDto)
+  archive(
+    @CurrentClinic() clinicId: string,
+    @CurrentUser() user: AuthUser,
+    @Param() { patientId }: PatientParamsDto,
+  ) {
+    return this.patientsService.archive(clinicId, user.id, patientId);
+  }
+
+  @Post(':patientId/restore')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(PatientDto)
+  restore(
+    @CurrentClinic() clinicId: string,
+    @CurrentUser() user: AuthUser,
+    @Param() { patientId }: PatientParamsDto,
+  ) {
+    return this.patientsService.restore(clinicId, user.id, patientId);
   }
 
   @Post()

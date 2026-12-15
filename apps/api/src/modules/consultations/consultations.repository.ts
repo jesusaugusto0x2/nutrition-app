@@ -50,7 +50,8 @@ export class ConsultationsRepository {
   /**
    * The clinic's consultations on one calendar date, in the order they were
    * registered, each with the weight of the same patient's previous
-   * consultation. Consultations of deleted patients do not count.
+   * consultation. Consultations of deleted or archived patients do not
+   * count.
    */
   async findOnDate(
     clinicId: string,
@@ -96,6 +97,7 @@ export class ConsultationsRepository {
           eq(consultations.date, date),
           isNull(consultations.deletedAt),
           isNull(patients.deletedAt),
+          isNull(patients.archivedAt),
         ),
       )
       .orderBy(asc(consultations.createdAt));

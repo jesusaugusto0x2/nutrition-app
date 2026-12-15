@@ -1,5 +1,11 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  type MembershipRole,
   RECENT_PATIENTS_LIMIT,
   type CreatePatientInput,
   type HomeRecentPatient,
@@ -9,6 +15,7 @@ import {
   type UpdatePatientInput,
 } from '@nutri/schemas';
 import { CLOCK, type Clock } from '../../common/clock/clock';
+import { ClinicsService } from '../clinics/clinics.service';
 import {
   toHomeRecentPatient,
   toPatient,
@@ -16,10 +23,18 @@ import {
 } from './patients.mapper';
 import { PatientsRepository } from './patients.repository';
 
+/**
+ * Roles that may archive and restore a patient: the same as portal access
+ * (D9). Assistants only see the state.
+ */
+const ARCHIVE_ROLES: readonly MembershipRole[] = ['owner', 'nutritionist'];
+
 @Injectable()
 export class PatientsService {
   constructor(
     private readonly patientsRepository: PatientsRepository,
+    // Cross-module access goes through exported services only.
+    private readonly clinicsService: ClinicsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -81,6 +96,53 @@ export class PatientsService {
       clinicId,
       patientId,
       input,
+    );
+    if (!row) {
+      throw patientNotFound();
+    }
+    return toPatient(row);
+  }
+
+  /**
+   * Hides the patient from the list, search, home and portal without
+   * deleting anything; `restore` brings them back. Idempotent. Owners and
+   * nutritionists only, checked before anything about the patient so a 403
+   * reveals nothing about it.
+   */
+  async archive(
+    clinicId: string,
+    userId: string,
+    patientId: string,
+  ): Promise<Patient> {
+    return this.setArchived(clinicId, userId, patientId, this.clock.now());
+  }
+
+  /** Undoes `archive`. Idempotent; same roles. */
+  async restore(
+    clinicId: string,
+    userId: string,
+    patientId: string,
+  ): Promise<Patient> {
+    return this.setArchived(clinicId, userId, patientId, null);
+  }
+
+  private async setArchived(
+    clinicId: string,
+    userId: string,
+    patientId: string,
+    archivedAt: Date | null,
+  ): Promise<Patient> {
+    const role = await this.clinicsService.findRoleInClinic(userId, clinicId);
+    if (!role || !ARCHIVE_ROLES.includes(role)) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'Only owners and nutritionists archive or restore patients',
+      });
+    }
+    const row = await this.patientsRepository.setArchived(
+      clinicId,
+      patientId,
+      archivedAt,
     );
     if (!row) {
       throw patientNotFound();

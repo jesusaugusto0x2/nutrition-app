@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { DatabaseConnection } from '../../database/client';
-import { patientAccess } from '../../database/schema';
+import { patientAccess, patients } from '../../database/schema';
 import {
   insertClinic,
   insertPatient,
@@ -215,6 +215,33 @@ describe('PatientAccessRepository', () => {
       await insertPatientAccess(connection.db, user.id, patient.id);
 
       await expect(repository.findGrantsByUser(user.id)).resolves.toEqual([]);
+    });
+
+    it('hides an archived patient while keeping the grant for a restore', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id, {
+        archivedAt: DELETED_AT,
+      });
+      const user = await insertUser(connection.db);
+      await insertPatientAccess(connection.db, user.id, patient.id);
+
+      await expect(repository.findGrantsByUser(user.id)).resolves.toEqual([]);
+      await expect(repository.findAllByUser(user.id)).resolves.toEqual([]);
+      await expect(repository.findProfilesByUser(user.id)).resolves.toEqual([]);
+      await expect(repository.hasAnyGrant(user.id)).resolves.toBe(true);
+
+      await connection.db
+        .update(patients)
+        .set({ archivedAt: null })
+        .where(eq(patients.id, patient.id));
+
+      await expect(repository.findGrantsByUser(user.id)).resolves.toEqual([
+        {
+          accessId: expect.any(String),
+          patientId: patient.id,
+          clinicId: clinic.id,
+        },
+      ]);
     });
   });
 
@@ -496,6 +523,21 @@ describe('PatientAccessRepository', () => {
       await expect(
         repository.findActiveByPatient(clinic.id, patient.id),
       ).resolves.toEqual([]);
+    });
+  });
+
+  describe('findActiveByPatient (archived patient)', () => {
+    it("still lists an archived patient's grants to the clinic", async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id, {
+        archivedAt: DELETED_AT,
+      });
+      const user = await insertUser(connection.db);
+      await insertPatientAccess(connection.db, user.id, patient.id);
+
+      await expect(
+        repository.findActiveByPatient(clinic.id, patient.id),
+      ).resolves.toHaveLength(1);
     });
   });
 

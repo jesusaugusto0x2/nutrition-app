@@ -267,6 +267,98 @@ change against the one before (§9.5).
   place that shows the notes of past consultations. Removing it needs a
   home for those notes first.
 
+### Archiving a patient (#130)
+
+**Status: API implemented; the web part waits for its design** (where the
+action lives in the profile, confirmation text, the «Archivados» view and
+the archived profile state). Product decision: the owner's comment on #130
+(2026-12-10).
+
+Archiving hides a patient from everyday use without deleting anything, and
+it can be undone. It is not a delete: `deleted_at` stays for real soft
+deletes, and no endpoint sets it on a patient.
+
+**Endpoints** (staff, `@ClinicAccess()`):
+
+| Method | Path                                            | Answer                                                    |
+| ------ | ----------------------------------------------- | --------------------------------------------------------- |
+| POST   | `/api/clinic/patients/:patientId/archive`       | 200, the patient with `archivedAt` set                    |
+| POST   | `/api/clinic/patients/:patientId/restore`       | 200, the patient with `archivedAt: null`                  |
+| GET    | `/api/clinic/patients?status=archived&q=&sort=` | the «Archivados» list (same item shape and search as #77) |
+
+- **`archivedAt` is on every patient response** (`patientSchema`, ISO or
+  `null`), so the profile can show «Archivado» and «Restaurar» from the data
+  it already loads.
+- **Both actions return the patient** (not 204), so the web can update the
+  profile cache from the answer instead of refetching.
+- **Idempotent.** Archiving an archived patient answers 200 and keeps the
+  first `archivedAt`; restoring an active patient answers 200 and changes
+  nothing. A double click or a retried request never fails. Rejected: 409
+  on a repeat — the end state is what the caller asked for either way.
+- **`updated_at` keeps its value**, as with `last_viewed_at` (#85):
+  archiving is a state of the record, not an edit of the patient's data.
+  `archived_at` itself says when it happened. Nobody records who archived
+  (no `archived_by`); add it with an audit need.
+- **Owner and nutritionist only** (the portal-access rule D9,
+  [portal.md](portal.md)); an assistant gets 403. The role is checked
+  before anything about the patient, so a 403 reveals nothing about it.
+  Assistants still read `archivedAt` and the archived list. _(Assumed in the
+  decision; confirm or change.)_
+- **Another clinic's, a missing or a soft-deleted patient → 404**, the same
+  answer as for any unknown id; nothing is written.
+- The list query gained `status` (`active` by default, or `archived`); the
+  `q` search and the `sort` options work the same in both.
+
+**Hidden while archived:** the patient list and its search (#77/#90),
+Inicio (today's consultations, «Vistos recientemente» and `patientCount`,
+#85) and the portal (below). Each query filters `archived_at IS NULL`
+next to `deleted_at IS NULL` in the repository that owns the table.
+
+**Still reachable while archived:** `GET /api/clinic/patients/:id` and every
+tab (consultations, Control de medidas, notes, nutrition history, portal
+access list), so a deep link opens the profile in its archived state, from
+which it can be restored. Related records are untouched: they disappear
+with the patient and come back on restore.
+
+**Writes while archived are allowed.** Editing the patient
+(`PATCH /patients/:id`), consultations, notes and the history keep working;
+nothing in the data model makes them unsafe, and blocking them would only
+add 409s to handle. The design decides whether the archived profile offers
+them; the API does not need to change for either choice. Portal
+invitations are the exception (below).
+
+**Portal** (decided in #130; see [portal.md](portal.md)):
+
+- While archived, the portal treats the patient as missing: the profile
+  leaves `/api/portal/me` and `/api/auth/me` (`patientAccess`), and its
+  portal routes answer like any patient the user cannot see (404, or 403
+  when it was the user's only profile). A user left with no profile gets
+  `portalAccessEnded: true` and sees «Sin acceso».
+- **Grants are not revoked**: restoring brings the profile back without a
+  new invitation. The clinic still lists the patient's grants.
+- A pending invitation of an archived patient reads as `invalid` (lookup
+  and acceptance answer `INVITATION_INVALID`, the same as a cancelled
+  link). The invitation row is not cancelled, so after a restore the same
+  link works again until it expires.
+- Creating or resending an invitation for an archived patient answers
+  **409 `PATIENT_ARCHIVED`** (new shared error code) before anything is
+  written; restore the patient first. Reading and cancelling the pending
+  invitation still work.
+
+**Storage:** nullable `patients.archived_at` (`timestamptz`), migration
+`0007_patient_archived_at`; no index (every query already filters by
+`clinic_id`, which is indexed). The seed adds Rosa Villalobos, an archived
+patient of the first clinic with two old consultations, for the future
+«Archivados» view.
+
+**Specs:** repository on PGlite (archive keeps the first time and
+`updated_at`, restore, list/search by status, recent and count exclusion,
+foreign and deleted patients untouched), service (roles, 404, mapping),
+portal (grants hidden and back on restore, invitation lookup, create and
+resend refused, acceptance refused) and HTTP (`app.module.spec`: the whole
+flow, another clinic's patient answers exactly like a missing one and is
+not written, assistants 403, CSRF).
+
 ## Nutrition history
 
 ### Nutrition history data (#87)

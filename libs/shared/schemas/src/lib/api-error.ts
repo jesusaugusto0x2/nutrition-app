@@ -29,6 +29,8 @@ export const apiErrorCodeSchema = z.enum([
   'INVITATION_USED',
   /** The account accepting the invitation is not the invited email's. */
   'INVITATION_EMAIL_MISMATCH',
+  /** The patient is archived: restore them first. */
+  'PATIENT_ARCHIVED',
   /** Rate limited; the `Retry-After` header says when to try again. */
   'TOO_MANY_REQUESTS',
   'INTERNAL_ERROR',

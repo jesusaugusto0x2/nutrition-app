@@ -79,7 +79,14 @@ export class PatientsRepository {
         previousWeight: latestWeight(1).as('previous_weight'),
       })
       .from(patients)
-      .where(activeInClinic(clinicId))
+      .where(
+        and(
+          activeInClinic(clinicId),
+          query.status === 'archived'
+            ? isNotNull(patients.archivedAt)
+            : isNull(patients.archivedAt),
+        ),
+      )
       .as('enriched');
 
     const search = query.q
@@ -118,8 +125,8 @@ export class PatientsRepository {
   }
 
   /**
-   * The clinic's patients whose profile was opened, most recent view first,
-   * with the date of their latest consultation.
+   * The clinic's active (not archived) patients whose profile was opened,
+   * most recent view first, with the date of their latest consultation.
    */
   async findRecentlyViewed(
     clinicId: string,
@@ -131,7 +138,13 @@ export class PatientsRepository {
         lastConsultationDate: latestConsultationDate(),
       })
       .from(patients)
-      .where(and(activeInClinic(clinicId), isNotNull(patients.lastViewedAt)))
+      .where(
+        and(
+          activeInClinic(clinicId),
+          isNull(patients.archivedAt),
+          isNotNull(patients.lastViewedAt),
+        ),
+      )
       .orderBy(desc(patients.lastViewedAt))
       .limit(limit);
     return rows.map(({ lastConsultationDate, ...patient }) => ({
@@ -140,12 +153,39 @@ export class PatientsRepository {
     }));
   }
 
+  /** How many active (not archived) patients the clinic has. */
   async count(clinicId: string): Promise<number> {
     const [row] = await this.db
       .select({ total: count() })
       .from(patients)
-      .where(activeInClinic(clinicId));
+      .where(and(activeInClinic(clinicId), isNull(patients.archivedAt)));
     return row.total;
+  }
+
+  /**
+   * Archives the patient (`archivedAt` = the given time) or restores them
+   * (`null`). Archiving an archived patient keeps the first time, so the
+   * call is idempotent. `updated_at` keeps its value: archiving is a state
+   * of the record, not an edit of the patient's data. Returns the row, or
+   * undefined when the patient does not exist, is deleted or belongs to
+   * another clinic.
+   */
+  async setArchived(
+    clinicId: string,
+    patientId: string,
+    archivedAt: Date | null,
+  ): Promise<PatientRow | undefined> {
+    const [row] = await this.db
+      .update(patients)
+      .set({
+        archivedAt: archivedAt
+          ? sql`coalesce(${patients.archivedAt}, ${archivedAt.toISOString()}::timestamptz)`
+          : null,
+        updatedAt: sql`${patients.updatedAt}`,
+      })
+      .where(and(activeInClinic(clinicId), eq(patients.id, patientId)))
+      .returning();
+    return row;
   }
 
   /**

@@ -307,7 +307,7 @@ describe('ConsultationsRepository', () => {
       expect(result.map((row) => row.previousWeightKg)).toEqual([null, 70]);
     });
 
-    it('excludes other days, deleted consultations and deleted patients', async () => {
+    it('excludes other days, deleted consultations and deleted or archived patients', async () => {
       const clinic = await insertClinic(connection.db);
       const patient = await insertPatient(connection.db, clinic.id);
       await insertConsultation(connection.db, clinic.id, patient.id, {
@@ -321,6 +321,12 @@ describe('ConsultationsRepository', () => {
         deletedAt: new Date(),
       });
       await insertConsultation(connection.db, clinic.id, deletedPatient.id, {
+        date: DAY,
+      });
+      const archivedPatient = await insertPatient(connection.db, clinic.id, {
+        archivedAt: new Date(),
+      });
+      await insertConsultation(connection.db, clinic.id, archivedPatient.id, {
         date: DAY,
       });
 

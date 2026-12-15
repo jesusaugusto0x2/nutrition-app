@@ -49,6 +49,7 @@ const patient = {
   id: PATIENT_ID,
   firstName: 'Laura',
   lastName: 'Méndez',
+  archivedAt: null as string | null,
 };
 
 function row(
@@ -283,6 +284,22 @@ describe('PortalInvitationsService', () => {
       });
       expect(mail.send).not.toHaveBeenCalled();
     });
+
+    it('refuses an archived patient before writing anything', async () => {
+      patients.getById.mockResolvedValue({
+        ...patient,
+        archivedAt: '2026-12-01T10:00:00.000Z',
+      });
+
+      const promise = service.create(CLINIC_ID, PATIENT_ID, user, input);
+
+      await expect(promise).rejects.toThrow(ConflictException);
+      await expect(promise).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'PATIENT_ARCHIVED' }),
+      });
+      expect(transactions.run).not.toHaveBeenCalled();
+      expect(mail.send).not.toHaveBeenCalled();
+    });
   });
 
   describe('getPending', () => {
@@ -350,6 +367,21 @@ describe('PortalInvitationsService', () => {
       await expect(
         service.resend(CLINIC_ID, PATIENT_ID, INVITATION_ID, user),
       ).rejects.toThrow(NotFoundException);
+      expect(mail.send).not.toHaveBeenCalled();
+    });
+
+    it('refuses an archived patient without a new link', async () => {
+      patients.getById.mockResolvedValue({
+        ...patient,
+        archivedAt: '2026-12-01T10:00:00.000Z',
+      });
+
+      await expect(
+        service.resend(CLINIC_ID, PATIENT_ID, INVITATION_ID, user),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'PATIENT_ARCHIVED' }),
+      });
+      expect(repository.replaceToken).not.toHaveBeenCalled();
       expect(mail.send).not.toHaveBeenCalled();
     });
 
@@ -542,8 +574,11 @@ describe('invitationState', () => {
     expect(invitationState(byToken(), now)).toBe('pending');
   });
 
-  it('is invalid for an unknown token or a deleted patient', () => {
+  it('is invalid for an unknown token or a deleted or archived patient', () => {
     expect(invitationState(null, now)).toBe('invalid');
+    expect(invitationState(byToken({ patientArchived: true }), now)).toBe(
+      'invalid',
+    );
     expect(invitationState(byToken({ patientDeleted: true }), now)).toBe(
       'invalid',
     );
@@ -600,6 +635,7 @@ function byToken(
     clinicName: 'Nutrición Rojas',
     patientFirstName: 'Laura',
     patientDeleted: false,
+    patientArchived: false,
     ...overrides,
   };
 }

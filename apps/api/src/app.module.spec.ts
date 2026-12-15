@@ -5,6 +5,7 @@ import {
   apiErrorSchema,
   authMeSchema,
   type AuthUser,
+  patientSchema,
   portalAccessSchema,
   portalInvitationWithLinkSchema,
   portalMeSchema,
@@ -550,6 +551,158 @@ describe('AppModule', () => {
     });
   });
 
+  describe('archiving a patient', () => {
+    function post(path: string, token: string) {
+      return request(path, token, { method: 'POST' });
+    }
+
+    async function storedArchivedAt(patientId: string) {
+      const [row] = await connection.db
+        .select({ archivedAt: patients.archivedAt })
+        .from(patients)
+        .where(eq(patients.id, patientId));
+      return row.archivedAt;
+    }
+
+    it('hides the patient from the list, search and home, and restores it', async () => {
+      const today = calendarDateIn(CLINIC_TIME_ZONE, new Date());
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id, {
+        firstName: 'Archivable',
+        lastViewedAt: new Date(),
+      });
+      await insertConsultation(connection.db, clinic.id, patient.id, {
+        date: today,
+      });
+
+      const archived = await post(
+        `clinic/patients/${patient.id}/archive`,
+        token,
+      );
+      const archivedBody = patientSchema.parse(await archived.json());
+
+      expect(archived.status).toBe(200);
+      expect(archivedBody.archivedAt).toEqual(expect.any(String));
+      expect(JSON.stringify(archivedBody)).not.toMatch(/clinicId|deletedAt/);
+      const list = await (await request('clinic/patients', token)).json();
+      const search = await (
+        await request('clinic/patients?q=archivable', token)
+      ).json();
+      const archivedList = await (
+        await request('clinic/patients?status=archived', token)
+      ).json();
+      const home = await (await request('clinic/home', token)).json();
+      const profile = await request(`clinic/patients/${patient.id}`, token);
+      expect(list).toEqual([]);
+      expect(search).toEqual([]);
+      expect(archivedList).toMatchObject([
+        { id: patient.id, archivedAt: archivedBody.archivedAt },
+      ]);
+      expect(home).toMatchObject({
+        todayCount: 0,
+        todayConsultations: [],
+        recentPatients: [],
+        patientCount: 0,
+      });
+      expect(profile.status).toBe(200);
+      await expect(profile.json()).resolves.toMatchObject({
+        archivedAt: archivedBody.archivedAt,
+      });
+
+      const again = await post(`clinic/patients/${patient.id}/archive`, token);
+      expect(again.status).toBe(200);
+      await expect(again.json()).resolves.toMatchObject({
+        archivedAt: archivedBody.archivedAt,
+      });
+
+      const restored = await post(
+        `clinic/patients/${patient.id}/restore`,
+        token,
+      );
+      expect(restored.status).toBe(200);
+      await expect(restored.json()).resolves.toMatchObject({
+        archivedAt: null,
+      });
+      await expect(
+        (await request('clinic/patients', token)).json(),
+      ).resolves.toMatchObject([{ id: patient.id }]);
+    });
+
+    it("answers another clinic's patient exactly as a missing one and changes nothing", async () => {
+      const { token } = await staffUser();
+      const other = await staffUser();
+      const foreign = await insertPatient(connection.db, other.clinic.id);
+      const foreignArchived = await insertPatient(
+        connection.db,
+        other.clinic.id,
+        { archivedAt: new Date('2026-12-01T10:00:00Z') },
+      );
+
+      const archive = await post(
+        `clinic/patients/${foreign.id}/archive`,
+        token,
+      );
+      const restore = await post(
+        `clinic/patients/${foreignArchived.id}/restore`,
+        token,
+      );
+      const missing = await post(
+        `clinic/patients/${UNKNOWN_ID}/archive`,
+        token,
+      );
+      const archivedList = await (
+        await request('clinic/patients?status=archived', token)
+      ).json();
+
+      expect(archive.status).toBe(404);
+      expect(restore.status).toBe(404);
+      expect(missing.status).toBe(404);
+      await expect(errorCode(archive)).resolves.toBe(await errorCode(missing));
+      expect(archivedList).toEqual([]);
+      await expect(storedArchivedAt(foreign.id)).resolves.toBeNull();
+      await expect(storedArchivedAt(foreignArchived.id)).resolves.toEqual(
+        new Date('2026-12-01T10:00:00Z'),
+      );
+    });
+
+    it('forbids an assistant from archiving or restoring', async () => {
+      const { clinic } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const assistant = await insertUser(connection.db);
+      await insertMembership(connection.db, assistant.id, clinic.id, {
+        role: 'assistant',
+      });
+      const token = await signedIn(assistant.id);
+
+      const archive = await post(
+        `clinic/patients/${patient.id}/archive`,
+        token,
+      );
+      const restore = await post(
+        `clinic/patients/${patient.id}/restore`,
+        token,
+      );
+
+      expect(archive.status).toBe(403);
+      expect(restore.status).toBe(403);
+      await expect(storedArchivedAt(patient.id)).resolves.toBeNull();
+    });
+
+    it('rejects an archive without the app origin (CSRF)', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+
+      const response = await request(
+        `clinic/patients/${patient.id}/archive`,
+        token,
+        { method: 'POST', headers: { origin: 'https://evil.example.com' } },
+      );
+
+      expect(response.status).toBe(403);
+      await expect(storedArchivedAt(patient.id)).resolves.toBeNull();
+    });
+  });
+
   describe('clinic access', () => {
     it('answers 403 to a portal-only user', async () => {
       const { token } = await portalUser();
@@ -866,6 +1019,57 @@ describe('AppModule', () => {
             },
           ],
         });
+      });
+    });
+
+    describe('archived patient', () => {
+      it('hides the profile while archived, keeps the grant and brings it back on restore', async () => {
+        const { patient, token } = await grantedUser();
+        await connection.db
+          .update(patients)
+          .set({ archivedAt: new Date() })
+          .where(eq(patients.id, patient.id));
+
+        const me = await request('portal/me', token);
+        const progress = await request(
+          `portal/patients/${patient.id}/progress`,
+          token,
+        );
+        const authMe = authMeSchema.parse(
+          await (await request('auth/me', token)).json(),
+        );
+
+        expect(me.status).toBe(403);
+        expect(progress.status).toBe(403);
+        expect(authMe.patientAccess).toEqual([]);
+        expect(authMe.portalAccessEnded).toBe(true);
+
+        await connection.db
+          .update(patients)
+          .set({ archivedAt: null })
+          .where(eq(patients.id, patient.id));
+
+        const restored = portalMeSchema.parse(
+          await (await request('portal/me', token)).json(),
+        );
+        expect(restored.profiles).toMatchObject([{ patientId: patient.id }]);
+      });
+
+      it('answers 404 for an archived patient while another grant stays active', async () => {
+        const { user, token } = await grantedUser();
+        const other = await grantedUser();
+        await insertPatientAccess(connection.db, user.id, other.patient.id);
+        await connection.db
+          .update(patients)
+          .set({ archivedAt: new Date() })
+          .where(eq(patients.id, other.patient.id));
+
+        const response = await request(
+          `portal/patients/${other.patient.id}/progress`,
+          token,
+        );
+
+        expect(response.status).toBe(404);
       });
     });
 
@@ -1340,6 +1544,40 @@ describe('AppModule', () => {
         (await request(invitationsPath(patient.id), token)).json(),
       ).resolves.toEqual({ invitation: null });
       expect((await invite(token, patient.id)).status).toBe(201);
+    });
+
+    it('refuses to invite to an archived patient and closes its link until a restore', async () => {
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const created = portalInvitationWithLinkSchema.parse(
+        await (await invite(token, patient.id)).json(),
+      );
+      const rawToken = created.link.slice(LINK_PREFIX.length);
+      const lookup = async () =>
+        (await request(`auth/portal-invitations/${rawToken}`)).json();
+
+      await request(`clinic/patients/${patient.id}/archive`, token, {
+        method: 'POST',
+      });
+      const refused = await invite(token, patient.id, 'other@example.com');
+      const resent = await request(
+        `${invitationsPath(patient.id)}/${created.invitation.id}/resend`,
+        token,
+        { method: 'POST' },
+      );
+
+      expect(refused.status).toBe(409);
+      await expect(errorCode(refused)).resolves.toBe('PATIENT_ARCHIVED');
+      expect(resent.status).toBe(409);
+      await expect(lookup()).resolves.toEqual({
+        state: 'invalid',
+        invitation: null,
+      });
+
+      await request(`clinic/patients/${patient.id}/restore`, token, {
+        method: 'POST',
+      });
+      await expect(lookup()).resolves.toMatchObject({ state: 'pending' });
     });
 
     it('lets an assistant read but not invite', async () => {

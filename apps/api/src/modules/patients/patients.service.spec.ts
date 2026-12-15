@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { RECENT_PATIENTS_LIMIT } from '@nutri/schemas';
 import { CLOCK } from '../../common/clock/clock';
@@ -7,6 +7,7 @@ import {
   type PatientListRow,
   type PatientRow,
 } from './patients.repository';
+import { ClinicsService } from '../clinics/clinics.service';
 import { PatientsService } from './patients.service';
 
 const CLINIC_ID = '00000000-0000-4000-8000-00000000000a';
@@ -23,6 +24,7 @@ const row: PatientRow = {
   phone: null,
   address: null,
   lastViewedAt: null,
+  archivedAt: null,
   createdAt: new Date('2026-01-01T10:00:00.000Z'),
   updatedAt: new Date('2026-01-02T10:00:00.000Z'),
   deletedAt: null,
@@ -45,7 +47,9 @@ describe('PatientsService', () => {
     findRecentlyViewed: vi.fn(),
     count: vi.fn(),
     markViewed: vi.fn(),
+    setArchived: vi.fn(),
   };
+  const clinics = { findRoleInClinic: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -53,6 +57,7 @@ describe('PatientsService', () => {
       providers: [
         PatientsService,
         { provide: PatientsRepository, useValue: repository },
+        { provide: ClinicsService, useValue: clinics },
         { provide: CLOCK, useValue: { now: () => NOW } },
       ],
     }).compile();
@@ -64,12 +69,13 @@ describe('PatientsService', () => {
     repository.findById.mockResolvedValue(row);
     repository.update.mockResolvedValue(row);
 
-    await service.list(CLINIC_ID, { sort: 'recent' });
+    await service.list(CLINIC_ID, { sort: 'recent', status: 'active' });
     await service.getById(CLINIC_ID, PATIENT_ID);
     await service.update(CLINIC_ID, PATIENT_ID, { phone: '555' });
 
     expect(repository.findList).toHaveBeenCalledWith(CLINIC_ID, {
       sort: 'recent',
+      status: 'active',
     });
     expect(repository.findById).toHaveBeenCalledWith(CLINIC_ID, PATIENT_ID);
     expect(repository.update).toHaveBeenCalledWith(CLINIC_ID, PATIENT_ID, {
@@ -80,7 +86,11 @@ describe('PatientsService', () => {
   it('maps list rows to the API shape with a rounded trend', async () => {
     repository.findList.mockResolvedValue([listRow]);
 
-    const [item] = await service.list(CLINIC_ID, { q: 'ana', sort: 'name' });
+    const [item] = await service.list(CLINIC_ID, {
+      q: 'ana',
+      sort: 'name',
+      status: 'active',
+    });
 
     expect(item).toEqual({
       id: PATIENT_ID,
@@ -90,6 +100,7 @@ describe('PatientsService', () => {
       sex: 'female',
       phone: null,
       address: null,
+      archivedAt: null,
       createdAt: '2026-01-01T10:00:00.000Z',
       updatedAt: '2026-01-02T10:00:00.000Z',
       lastConsultation: { date: '2026-03-10', weightKg: 69.5 },
@@ -110,7 +121,10 @@ describe('PatientsService', () => {
       },
     ]);
 
-    const [item] = await service.list(CLINIC_ID, { sort: 'recent' });
+    const [item] = await service.list(CLINIC_ID, {
+      sort: 'recent',
+      status: 'active',
+    });
 
     expect(item.lastConsultation).toBeNull();
     expect(item.currentWeight).toBeNull();
@@ -130,6 +144,7 @@ describe('PatientsService', () => {
       sex: 'female',
       phone: null,
       address: null,
+      archivedAt: null,
       createdAt: '2026-01-01T10:00:00.000Z',
       updatedAt: '2026-01-02T10:00:00.000Z',
     });
@@ -217,5 +232,71 @@ describe('PatientsService', () => {
 
     await expect(service.count(CLINIC_ID)).resolves.toBe(7);
     expect(repository.count).toHaveBeenCalledWith(CLINIC_ID);
+  });
+
+  describe('archive and restore', () => {
+    const USER_ID = '00000000-0000-4000-8000-00000000000c';
+
+    it.each(['owner', 'nutritionist'] as const)(
+      'lets the %s archive the patient at the clock time',
+      async (role) => {
+        clinics.findRoleInClinic.mockResolvedValue(role);
+        repository.setArchived.mockResolvedValue({ ...row, archivedAt: NOW });
+
+        const result = await service.archive(CLINIC_ID, USER_ID, PATIENT_ID);
+
+        expect(clinics.findRoleInClinic).toHaveBeenCalledWith(
+          USER_ID,
+          CLINIC_ID,
+        );
+        expect(repository.setArchived).toHaveBeenCalledWith(
+          CLINIC_ID,
+          PATIENT_ID,
+          NOW,
+        );
+        expect(result.archivedAt).toBe(NOW.toISOString());
+        expect(result).not.toHaveProperty('clinicId');
+      },
+    );
+
+    it('restores by clearing the archive time', async () => {
+      clinics.findRoleInClinic.mockResolvedValue('owner');
+      repository.setArchived.mockResolvedValue(row);
+
+      const result = await service.restore(CLINIC_ID, USER_ID, PATIENT_ID);
+
+      expect(repository.setArchived).toHaveBeenCalledWith(
+        CLINIC_ID,
+        PATIENT_ID,
+        null,
+      );
+      expect(result.archivedAt).toBeNull();
+    });
+
+    it('refuses an assistant or a non-member before touching the patient', async () => {
+      clinics.findRoleInClinic.mockResolvedValueOnce('assistant');
+      await expect(
+        service.archive(CLINIC_ID, USER_ID, PATIENT_ID),
+      ).rejects.toThrow(ForbiddenException);
+
+      clinics.findRoleInClinic.mockResolvedValueOnce(null);
+      await expect(
+        service.restore(CLINIC_ID, USER_ID, PATIENT_ID),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(repository.setArchived).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for a missing, deleted or foreign patient', async () => {
+      clinics.findRoleInClinic.mockResolvedValue('nutritionist');
+      repository.setArchived.mockResolvedValue(undefined);
+
+      await expect(
+        service.archive(CLINIC_ID, USER_ID, PATIENT_ID),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.restore(CLINIC_ID, USER_ID, PATIENT_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });
