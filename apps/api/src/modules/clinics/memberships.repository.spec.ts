@@ -31,7 +31,12 @@ describe('MembershipsRepository', () => {
     });
 
     await expect(repository.findAllByUser(user.id)).resolves.toEqual([
-      { clinicId: clinic.id, clinicName: 'New clinic', role: 'owner' },
+      {
+        clinicId: clinic.id,
+        clinicName: 'New clinic',
+        role: 'owner',
+        timeZone: 'America/Caracas',
+      },
     ]);
   });
 
@@ -52,14 +57,19 @@ describe('MembershipsRepository', () => {
     await expect(repository.findAllByUser(user.id)).resolves.toEqual([]);
   });
 
-  it("finds the clinic of the user's membership", async () => {
-    const clinic = await insertClinic(connection.db);
+  it("finds the clinic of the user's membership with its time zone", async () => {
+    const clinic = await insertClinic(
+      connection.db,
+      'Kiwi',
+      'Pacific/Auckland',
+    );
     const user = await insertUser(connection.db);
     await insertMembership(connection.db, user.id, clinic.id);
 
-    await expect(repository.findFirstClinicIdByUser(user.id)).resolves.toBe(
-      clinic.id,
-    );
+    await expect(repository.findFirstClinicByUser(user.id)).resolves.toEqual({
+      clinicId: clinic.id,
+      timeZone: 'Pacific/Auckland',
+    });
   });
 
   it('finds nothing for a user without a membership', async () => {
@@ -69,7 +79,7 @@ describe('MembershipsRepository', () => {
     const other = await insertUser(connection.db);
 
     await expect(
-      repository.findFirstClinicIdByUser(other.id),
+      repository.findFirstClinicByUser(other.id),
     ).resolves.toBeNull();
   });
 
@@ -84,13 +94,18 @@ describe('MembershipsRepository', () => {
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
     });
 
-    await expect(repository.findFirstClinicIdByUser(user.id)).resolves.toBe(
-      first.id,
-    );
+    await expect(repository.findFirstClinicByUser(user.id)).resolves.toEqual({
+      clinicId: first.id,
+      timeZone: 'America/Caracas',
+    });
   });
 
-  it("lists the user's clinics with name and role, oldest first", async () => {
-    const first = await insertClinic(connection.db, 'First clinic');
+  it("lists the user's clinics with name, role and zone, oldest first", async () => {
+    const first = await insertClinic(
+      connection.db,
+      'First clinic',
+      'America/Bogota',
+    );
     const second = await insertClinic(connection.db, 'Second clinic');
     const user = await insertUser(connection.db);
     await insertMembership(connection.db, user.id, second.id, {
@@ -107,11 +122,13 @@ describe('MembershipsRepository', () => {
         clinicId: first.id,
         clinicName: 'First clinic',
         role: 'nutritionist',
+        timeZone: 'America/Bogota',
       },
       {
         clinicId: second.id,
         clinicName: 'Second clinic',
         role: 'assistant',
+        timeZone: 'America/Caracas',
       },
     ]);
   });

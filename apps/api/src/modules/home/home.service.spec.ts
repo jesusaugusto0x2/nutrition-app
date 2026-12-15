@@ -40,13 +40,26 @@ describe('HomeService', () => {
     // 01:00 UTC on the 5th is still 21:00 on the 4th in Caracas.
     now = new Date('2026-12-05T01:00:00.000Z');
 
-    const result = await service.get(CLINIC_ID);
+    const result = await service.get(CLINIC_ID, 'America/Caracas');
 
     expect(result.date).toBe('2026-12-04');
     expect(consultationsService.listOnDate).toHaveBeenCalledWith(
       CLINIC_ID,
       '2026-12-04',
     );
+  });
+
+  it("switches day at the clinic's midnight in a zone ahead of UTC", async () => {
+    // 11:00 UTC on 10 December is 00:00 on the 11th in Auckland (NZDT, +13).
+    now = new Date('2026-12-10T10:59:59.000Z');
+    await expect(
+      service.get(CLINIC_ID, 'Pacific/Auckland'),
+    ).resolves.toMatchObject({ date: '2026-12-10' });
+
+    now = new Date('2026-12-10T11:00:00.000Z');
+    await expect(
+      service.get(CLINIC_ID, 'Pacific/Auckland'),
+    ).resolves.toMatchObject({ date: '2026-12-11' });
   });
 
   it('scopes every read to the clinic and counts the day', async () => {
@@ -66,7 +79,7 @@ describe('HomeService', () => {
     ]);
     patientsService.count.mockResolvedValue(7);
 
-    const result = await service.get(CLINIC_ID);
+    const result = await service.get(CLINIC_ID, 'America/Caracas');
 
     expect(patientsService.listRecentlyViewed).toHaveBeenCalledWith(CLINIC_ID);
     expect(patientsService.count).toHaveBeenCalledWith(CLINIC_ID);

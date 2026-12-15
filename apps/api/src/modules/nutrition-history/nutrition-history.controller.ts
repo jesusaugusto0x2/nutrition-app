@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { ClinicAccess } from '../../common/decorators/clinic-access.decorator';
+import { ClinicTimeZone } from '../../common/decorators/clinic-time-zone.decorator';
 import { CurrentClinic } from '../../common/decorators/current-clinic.decorator';
 import {
   NutritionHistoryDto,
@@ -31,8 +32,9 @@ export class NutritionHistoryController {
   upsert(
     @CurrentClinic() clinicId: string,
     @Param() { patientId }: NutritionHistoryParamsDto,
+    @ClinicTimeZone() timeZone: string,
     @Body() body: UpsertNutritionHistoryDto,
   ) {
-    return this.service.upsert(clinicId, patientId, body);
+    return this.service.upsert(clinicId, patientId, body, timeZone);
   }
 }

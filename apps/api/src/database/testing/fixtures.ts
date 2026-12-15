@@ -14,8 +14,15 @@ import {
 
 // Minimal fictional records for repository tests. Test-only.
 
-export async function insertClinic(db: Database, name = 'Test clinic') {
-  const [clinic] = await db.insert(clinics).values({ name }).returning();
+export async function insertClinic(
+  db: Database,
+  name = 'Test clinic',
+  timeZone?: string,
+) {
+  const [clinic] = await db
+    .insert(clinics)
+    .values({ name, timeZone })
+    .returning();
   return clinic;
 }
 

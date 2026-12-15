@@ -48,7 +48,13 @@ export class SignUpService {
    * has an account, nothing changes and its owner gets a notice instead.
    * Never signs the user in: that happens when they verify the email.
    */
-  async signUp({ name, email, password, clinicName }: SignUp): Promise<void> {
+  async signUp({
+    name,
+    email,
+    password,
+    clinicName,
+    timeZone,
+  }: SignUp): Promise<void> {
     const normalizedEmail = normalizeEmail(email);
     const passwordHash = await this.passwordHasher.hash(password);
 
@@ -61,7 +67,7 @@ export class SignUpService {
       );
       if (created) {
         await this.clinics.createWithOwner(
-          { name: clinicName, ownerId: created.id },
+          { name: clinicName, ownerId: created.id, timeZone },
           tx,
         );
       }

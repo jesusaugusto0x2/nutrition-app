@@ -40,16 +40,32 @@ describe('OnboardingService', () => {
   });
 
   it('creates the clinic with the user as owner', async () => {
-    await service.createClinic('user-1', 'Consultorio Ana');
+    await service.createClinic('user-1', { clinicName: 'Consultorio Ana' });
 
     expect(clinics.createWithOwner).toHaveBeenCalledWith(
-      { name: 'Consultorio Ana', ownerId: 'user-1' },
+      { name: 'Consultorio Ana', ownerId: 'user-1', timeZone: undefined },
+      TX,
+    );
+  });
+
+  it("creates the clinic in the browser's time zone when given", async () => {
+    await service.createClinic('user-1', {
+      clinicName: 'Consultorio Ana',
+      timeZone: 'America/Bogota',
+    });
+
+    expect(clinics.createWithOwner).toHaveBeenCalledWith(
+      {
+        name: 'Consultorio Ana',
+        ownerId: 'user-1',
+        timeZone: 'America/Bogota',
+      },
       TX,
     );
   });
 
   it('locks the user before checking, inside the same transaction', async () => {
-    await service.createClinic('user-1', 'Consultorio Ana');
+    await service.createClinic('user-1', { clinicName: 'Consultorio Ana' });
 
     expect(credentials.lockUser).toHaveBeenCalledWith('user-1', TX);
     expect(clinics.listMembershipsForUser).toHaveBeenCalledWith('user-1', TX);
@@ -63,7 +79,7 @@ describe('OnboardingService', () => {
     clinics.listMembershipsForUser.mockResolvedValue([{ clinicId: 'clinic' }]);
 
     await expect(
-      service.createClinic('user-1', 'Consultorio Ana'),
+      service.createClinic('user-1', { clinicName: 'Consultorio Ana' }),
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(clinics.createWithOwner).not.toHaveBeenCalled();
@@ -73,7 +89,7 @@ describe('OnboardingService', () => {
     patientAccess.listForUser.mockResolvedValue([{ patientId: 'patient' }]);
 
     await expect(
-      service.createClinic('user-1', 'Consultorio Ana'),
+      service.createClinic('user-1', { clinicName: 'Consultorio Ana' }),
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(clinics.createWithOwner).not.toHaveBeenCalled();

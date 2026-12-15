@@ -4,12 +4,14 @@ import { Test } from '@nestjs/testing';
 import {
   apiErrorSchema,
   authMeSchema,
+  homeSchema,
   type AuthUser,
   portalAccessSchema,
   portalInvitationWithLinkSchema,
   portalMeSchema,
   portalProgressSchema,
 } from '@nutri/schemas';
+import { calendarDateIn } from '@nutri/utils';
 import cookieParser from 'cookie-parser';
 import { and, eq } from 'drizzle-orm';
 import { AppModule } from './app.module';
@@ -21,11 +23,11 @@ import { hashOpaqueToken } from './auth/tokens/opaque-token';
 import { CurrentUser } from './common/decorators/current-user.decorator';
 import { PortalAccess } from './common/decorators/portal-access.decorator';
 import { PortalPatientIds } from './common/decorators/portal-patient-ids.decorator';
-import { CLINIC_TIME_ZONE, calendarDateIn } from './common/clock/clinic-date';
 import { APP_CONFIG } from './config/app-config';
 import type { DatabaseConnection } from './database/client';
 import { DATABASE_CONNECTION } from './database/database.tokens';
 import {
+  clinics,
   nutritionHistories,
   patientAccess,
   patients,
@@ -454,7 +456,8 @@ describe('AppModule', () => {
     });
 
     it("never shows another clinic's data on the home screen", async () => {
-      const today = calendarDateIn(CLINIC_TIME_ZONE, new Date());
+      // New clinics default to Caracas time.
+      const today = calendarDateIn('America/Caracas', new Date());
       const viewedAt = new Date();
       const { clinic, token } = await staffUser();
       const own = await insertPatient(connection.db, clinic.id, {
@@ -547,6 +550,158 @@ describe('AppModule', () => {
         },
       });
       expect(JSON.stringify(ownBody)).not.toMatch(/clinicId|deletedAt/);
+    });
+  });
+
+  describe('clinic time zone', () => {
+    // UTC+14 and UTC−11 are 25 hours apart: at any instant the first zone's
+    // date is one or two days after the second's, so these cases never
+    // depend on the hour the suite runs.
+    const AHEAD = 'Pacific/Kiritimati';
+    const BEHIND = 'Pacific/Pago_Pago';
+
+    async function staffIn(timeZone: string, role?: 'nutritionist') {
+      const clinic = await insertClinic(connection.db, 'Zone clinic', timeZone);
+      const user = await insertUser(connection.db);
+      await insertMembership(connection.db, user.id, clinic.id, {
+        ...(role && { role }),
+      });
+      return { clinic, token: await signedIn(user.id) };
+    }
+
+    it("judges «not in the future» with each clinic's own today", async () => {
+      const ahead = await staffIn(AHEAD);
+      const behind = await staffIn(BEHIND);
+      const aheadPatient = await insertPatient(connection.db, ahead.clinic.id);
+      const behindPatient = await insertPatient(
+        connection.db,
+        behind.clinic.id,
+      );
+      const aheadToday = calendarDateIn(AHEAD, new Date());
+      const body = JSON.stringify({ date: aheadToday, weightKg: 70 });
+
+      const accepted = await request(
+        `clinic/patients/${aheadPatient.id}/consultations`,
+        ahead.token,
+        { method: 'POST', body },
+      );
+      const rejected = await request(
+        `clinic/patients/${behindPatient.id}/consultations`,
+        behind.token,
+        { method: 'POST', body },
+      );
+
+      expect(accepted.status).toBe(201);
+      expect(rejected.status).toBe(400);
+      const error = apiErrorSchema.parse(await rejected.json());
+      expect(error.code).toBe('VALIDATION_ERROR');
+      expect(error.details).toEqual([
+        expect.objectContaining({ path: 'date', code: 'custom' }),
+      ]);
+    });
+
+    it("dates the home screen in the clinic's zone", async () => {
+      const ahead = await staffIn(AHEAD);
+      const behind = await staffIn(BEHIND);
+      const now = new Date();
+
+      const [aheadHome, behindHome] = await Promise.all([
+        request('clinic/home', ahead.token).then(async (r) =>
+          homeSchema.parse(await r.json()),
+        ),
+        request('clinic/home', behind.token).then(async (r) =>
+          homeSchema.parse(await r.json()),
+        ),
+      ]);
+
+      // A request crossing midnight could see the next day; both are fine.
+      expect([
+        calendarDateIn(AHEAD, now),
+        calendarDateIn(AHEAD, new Date()),
+      ]).toContain(aheadHome.date);
+      expect([
+        calendarDateIn(BEHIND, now),
+        calendarDateIn(BEHIND, new Date()),
+      ]).toContain(behindHome.date);
+      expect(aheadHome.date > behindHome.date).toBe(true);
+    });
+
+    it("gives auth/me each membership's zone", async () => {
+      const { token } = await staffIn(AHEAD);
+
+      const me = authMeSchema.parse(
+        await (await request('auth/me', token)).json(),
+      );
+
+      expect(me.memberships).toEqual([
+        expect.objectContaining({ timeZone: AHEAD }),
+      ]);
+    });
+
+    describe('PATCH /api/clinic/settings', () => {
+      async function zoneOf(clinicId: string) {
+        const [row] = await connection.db
+          .select({ timeZone: clinics.timeZone })
+          .from(clinics)
+          .where(eq(clinics.id, clinicId));
+        return row.timeZone;
+      }
+
+      it("lets the owner change only their clinic's zone", async () => {
+        const owner = await staffIn('America/Caracas');
+        const other = await staffIn('America/Caracas');
+
+        const response = await request('clinic/settings', owner.token, {
+          method: 'PATCH',
+          body: JSON.stringify({ timeZone: 'America/Bogota' }),
+        });
+
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual({
+          timeZone: 'America/Bogota',
+        });
+        await expect(zoneOf(owner.clinic.id)).resolves.toBe('America/Bogota');
+        await expect(zoneOf(other.clinic.id)).resolves.toBe('America/Caracas');
+      });
+
+      it('refuses a nutritionist with 403', async () => {
+        const nutritionist = await staffIn('America/Caracas', 'nutritionist');
+
+        const response = await request('clinic/settings', nutritionist.token, {
+          method: 'PATCH',
+          body: JSON.stringify({ timeZone: 'America/Bogota' }),
+        });
+
+        expect(response.status).toBe(403);
+        await expect(zoneOf(nutritionist.clinic.id)).resolves.toBe(
+          'America/Caracas',
+        );
+      });
+
+      it('rejects an offset instead of an IANA zone', async () => {
+        const owner = await staffIn('America/Caracas');
+
+        const response = await request('clinic/settings', owner.token, {
+          method: 'PATCH',
+          body: JSON.stringify({ timeZone: '-05:00' }),
+        });
+
+        expect(response.status).toBe(400);
+        await expect(errorCode(response)).resolves.toBe('VALIDATION_ERROR');
+      });
+
+      it('refuses a write from another origin', async () => {
+        const owner = await staffIn('America/Caracas');
+
+        const response = await request('clinic/settings', owner.token, {
+          method: 'PATCH',
+          body: JSON.stringify({ timeZone: 'America/Bogota' }),
+          headers: { origin: 'https://evil.example.com' },
+        });
+
+        expect(response.status).toBe(403);
+        await expect(zoneOf(owner.clinic.id)).resolves.toBe('America/Caracas');
+      });
     });
   });
 
@@ -853,6 +1008,7 @@ describe('AppModule', () => {
               birthDate: patient.birthDate,
               relationship: 'self',
               clinicName: clinic.name,
+              timeZone: 'America/Caracas',
               invitedByName: 'Carmen Rojas',
             },
             {
@@ -862,6 +1018,7 @@ describe('AppModule', () => {
               birthDate: other.patient.birthDate,
               relationship: 'guardian',
               clinicName: other.clinic.name,
+              timeZone: 'America/Caracas',
               invitedByName: null,
             },
           ],
@@ -1027,7 +1184,12 @@ describe('AppModule', () => {
         },
         signInMethods: [],
         memberships: [
-          { clinicId: clinic.id, clinicName: clinic.name, role: 'owner' },
+          {
+            clinicId: clinic.id,
+            clinicName: clinic.name,
+            role: 'owner',
+            timeZone: 'America/Caracas',
+          },
         ],
         patientAccess: [],
         portalAccessEnded: false,

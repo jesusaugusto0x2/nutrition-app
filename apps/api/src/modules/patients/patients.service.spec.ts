@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { RECENT_PATIENTS_LIMIT } from '@nutri/schemas';
+import { ZodValidationException } from 'nestjs-zod';
 import { CLOCK } from '../../common/clock/clock';
 import {
   PatientsRepository,
@@ -66,7 +67,12 @@ describe('PatientsService', () => {
 
     await service.list(CLINIC_ID, { sort: 'recent' });
     await service.getById(CLINIC_ID, PATIENT_ID);
-    await service.update(CLINIC_ID, PATIENT_ID, { phone: '555' });
+    await service.update(
+      CLINIC_ID,
+      PATIENT_ID,
+      { phone: '555' },
+      'America/Caracas',
+    );
 
     expect(repository.findList).toHaveBeenCalledWith(CLINIC_ID, {
       sort: 'recent',
@@ -145,7 +151,12 @@ describe('PatientsService', () => {
       NotFoundException,
     );
     await expect(
-      service.update(CLINIC_ID, PATIENT_ID, { phone: '555' }),
+      service.update(
+        CLINIC_ID,
+        PATIENT_ID,
+        { phone: '555' },
+        'America/Caracas',
+      ),
     ).rejects.toThrow(NotFoundException);
     await expect(service.assertExists(CLINIC_ID, PATIENT_ID)).rejects.toThrow(
       NotFoundException,
@@ -161,7 +172,9 @@ describe('PatientsService', () => {
       sex: 'female' as const,
     };
 
-    await expect(service.create(CLINIC_ID, input)).resolves.toMatchObject({
+    await expect(
+      service.create(CLINIC_ID, input, 'America/Caracas'),
+    ).resolves.toMatchObject({
       id: PATIENT_ID,
     });
     expect(repository.create).toHaveBeenCalledWith(CLINIC_ID, input);
@@ -217,5 +230,39 @@ describe('PatientsService', () => {
 
     await expect(service.count(CLINIC_ID)).resolves.toBe(7);
     expect(repository.count).toHaveBeenCalledWith(CLINIC_ID);
+  });
+
+  describe("the birth date cannot be after the clinic's today", () => {
+    // NOW is 15:30 UTC on 4 December: the 4th in Caracas, the 5th in Auckland.
+    const born = (birthDate: string) => ({
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      birthDate,
+      sex: 'female' as const,
+    });
+
+    it('rejects a birth date tomorrow in the clinic before any write', async () => {
+      await expect(
+        service.create(CLINIC_ID, born('2026-12-05'), 'America/Caracas'),
+      ).rejects.toBeInstanceOf(ZodValidationException);
+      await expect(
+        service.update(
+          CLINIC_ID,
+          PATIENT_ID,
+          { birthDate: '2026-12-05' },
+          'America/Caracas',
+        ),
+      ).rejects.toBeInstanceOf(ZodValidationException);
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it("accepts a clinic's today that is already tomorrow in UTC", async () => {
+      repository.create.mockResolvedValue(row);
+
+      await service.create(CLINIC_ID, born('2026-12-05'), 'Pacific/Auckland');
+
+      expect(repository.create).toHaveBeenCalled();
+    });
   });
 });

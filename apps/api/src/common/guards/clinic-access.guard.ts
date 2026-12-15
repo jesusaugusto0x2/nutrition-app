@@ -12,7 +12,8 @@ import type { AuthenticatedRequest } from '../http/authenticated-request';
 
 /**
  * Global, after `SessionAuthGuard`. For `@ClinicAccess()` routes it sets the
- * clinic from the user's membership: 403 for a user without one.
+ * clinic and its time zone from the user's membership (one query): 403 for a
+ * user without one.
  */
 @Injectable()
 export class ClinicAccessGuard implements CanActivate {
@@ -36,14 +37,13 @@ export class ClinicAccessGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const clinicId = await this.clinicsService.findClinicIdForUser(
-      request.user.id,
-    );
-    if (!clinicId) {
+    const clinic = await this.clinicsService.findClinicForUser(request.user.id);
+    if (!clinic) {
       throw new ForbiddenException();
     }
 
-    request.clinicId = clinicId;
+    request.clinicId = clinic.clinicId;
+    request.clinicTimeZone = clinic.timeZone;
     return true;
   }
 }

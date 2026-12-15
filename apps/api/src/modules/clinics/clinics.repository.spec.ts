@@ -17,15 +17,30 @@ describe('ClinicsRepository', () => {
     await connection.close();
   });
 
-  it('creates a clinic and returns its id', async () => {
-    const id = await repository.create('Consultorio Ana');
+  function findClinic(id: string) {
+    return connection.db
+      .select({ name: clinics.name, timeZone: clinics.timeZone })
+      .from(clinics)
+      .where(eq(clinics.id, id));
+  }
 
-    await expect(
-      connection.db
-        .select({ name: clinics.name })
-        .from(clinics)
-        .where(eq(clinics.id, id)),
-    ).resolves.toEqual([{ name: 'Consultorio Ana' }]);
+  it('creates a clinic in Caracas time when no zone is given', async () => {
+    const id = await repository.create({ name: 'Consultorio Ana' });
+
+    await expect(findClinic(id)).resolves.toEqual([
+      { name: 'Consultorio Ana', timeZone: 'America/Caracas' },
+    ]);
+  });
+
+  it('creates a clinic in the given zone', async () => {
+    const id = await repository.create({
+      name: 'Consultorio Kiwi',
+      timeZone: 'Pacific/Auckland',
+    });
+
+    await expect(findClinic(id)).resolves.toEqual([
+      { name: 'Consultorio Kiwi', timeZone: 'Pacific/Auckland' },
+    ]);
   });
 
   it('writes through the transaction it receives', async () => {
@@ -33,7 +48,7 @@ describe('ClinicsRepository', () => {
 
     await expect(
       connection.db.transaction(async (tx) => {
-        id = await repository.create('Rolled back', tx);
+        id = await repository.create({ name: 'Rolled back' }, tx);
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');
@@ -41,5 +56,29 @@ describe('ClinicsRepository', () => {
     await expect(
       connection.db.select().from(clinics).where(eq(clinics.id, id)),
     ).resolves.toEqual([]);
+  });
+
+  it("updates only the given clinic's time zone", async () => {
+    const id = await repository.create({ name: 'Updated' });
+    const other = await repository.create({ name: 'Untouched' });
+
+    await expect(
+      repository.updateTimeZone(id, 'America/Bogota'),
+    ).resolves.toEqual({ timeZone: 'America/Bogota' });
+    await expect(findClinic(id)).resolves.toEqual([
+      { name: 'Updated', timeZone: 'America/Bogota' },
+    ]);
+    await expect(findClinic(other)).resolves.toEqual([
+      { name: 'Untouched', timeZone: 'America/Caracas' },
+    ]);
+  });
+
+  it('updates nothing for an unknown clinic', async () => {
+    await expect(
+      repository.updateTimeZone(
+        '00000000-0000-4000-8000-000000000999',
+        'America/Bogota',
+      ),
+    ).resolves.toBeNull();
   });
 });

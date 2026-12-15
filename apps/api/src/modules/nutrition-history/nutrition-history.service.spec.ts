@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Patient } from '@nutri/schemas';
 import { ZodValidationException } from 'nestjs-zod';
+import { CLOCK } from '../../common/clock/clock';
 import { PatientsService } from '../patients/patients.service';
 import {
   NutritionHistoryRepository,
@@ -52,14 +53,17 @@ describe('NutritionHistoryService', () => {
   let service: NutritionHistoryService;
   const repository = { findByPatient: vi.fn(), upsert: vi.fn() };
   const patientsService = { getById: vi.fn() };
+  let now: Date;
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    now = new Date('2026-06-01T15:00:00.000Z');
     const moduleRef = await Test.createTestingModule({
       providers: [
         NutritionHistoryService,
         { provide: NutritionHistoryRepository, useValue: repository },
         { provide: PatientsService, useValue: patientsService },
+        { provide: CLOCK, useValue: { now: () => now } },
       ],
     }).compile();
     service = moduleRef.get(NutritionHistoryService);
@@ -123,12 +127,14 @@ describe('NutritionHistoryService', () => {
       antecedents: {},
       otherPathologies: [],
     };
+    const upsert = (body: Parameters<typeof service.upsert>[2]) =>
+      service.upsert(CLINIC_ID, PATIENT_ID, body, 'America/Caracas');
 
     it('stores only yes and no answers and nulls omitted fields', async () => {
       patientsService.getById.mockResolvedValue(laura);
       repository.upsert.mockResolvedValue(row());
 
-      await service.upsert(CLINIC_ID, PATIENT_ID, {
+      await upsert({
         ...input,
         weightKg: 72.4,
         antecedents: {
@@ -154,12 +160,10 @@ describe('NutritionHistoryService', () => {
     it('rejects an answer to an antecedent that does not apply', async () => {
       patientsService.getById.mockResolvedValue(laura);
 
-      const error = await service
-        .upsert(CLINIC_ID, PATIENT_ID, {
-          ...input,
-          antecedents: { menopause: 'no' },
-        })
-        .catch((caught: unknown) => caught);
+      const error = await upsert({
+        ...input,
+        antecedents: { menopause: 'no' },
+      }).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(ZodValidationException);
       const zodError = (error as ZodValidationException).getZodError() as {
@@ -173,7 +177,7 @@ describe('NutritionHistoryService', () => {
       patientsService.getById.mockResolvedValue(laura);
       repository.upsert.mockResolvedValue(row());
 
-      await service.upsert(CLINIC_ID, PATIENT_ID, {
+      await upsert({
         ...input,
         antecedents: { menopause: 'unanswered' },
       });
@@ -187,14 +191,14 @@ describe('NutritionHistoryService', () => {
       repository.upsert.mockResolvedValue(row());
 
       await expect(
-        service.upsert(CLINIC_ID, PATIENT_ID, {
+        upsert({
           ...input,
           historyDate: '2026-05-09',
           antecedents: { menopause: 'yes' },
         }),
       ).rejects.toThrow(ZodValidationException);
       await expect(
-        service.upsert(CLINIC_ID, PATIENT_ID, {
+        upsert({
           ...input,
           historyDate: '2026-05-10',
           antecedents: { menopause: 'yes' },
@@ -206,7 +210,7 @@ describe('NutritionHistoryService', () => {
       patientsService.getById.mockResolvedValue(laura);
 
       await expect(
-        service.upsert(CLINIC_ID, PATIENT_ID, {
+        upsert({
           ...input,
           historyDate: '1990-01-01',
         }),
@@ -219,10 +223,24 @@ describe('NutritionHistoryService', () => {
         new NotFoundException('Patient not found'),
       );
 
-      await expect(
-        service.upsert(CLINIC_ID, PATIENT_ID, input),
-      ).rejects.toThrow(NotFoundException);
+      await expect(upsert(input)).rejects.toThrow(NotFoundException);
       expect(repository.upsert).not.toHaveBeenCalled();
+    });
+
+    it("rejects a history date after the clinic's today, before any lookup", async () => {
+      // 23:30 on 10 December in Caracas is already the 11th in UTC.
+      now = new Date('2026-12-11T03:30:00.000Z');
+
+      await expect(
+        upsert({ ...input, historyDate: '2026-12-11' }),
+      ).rejects.toThrow(ZodValidationException);
+      expect(patientsService.getById).not.toHaveBeenCalled();
+
+      patientsService.getById.mockResolvedValue(laura);
+      repository.upsert.mockResolvedValue(row());
+      await expect(
+        upsert({ ...input, historyDate: '2026-12-10' }),
+      ).resolves.toBeDefined();
     });
   });
 });

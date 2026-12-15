@@ -8,6 +8,10 @@ import {
   type PatientListQuery,
   type UpdatePatientInput,
 } from '@nutri/schemas';
+import {
+  assertNotAfterClinicToday,
+  clinicToday,
+} from '../../common/clock/clinic-today';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import {
   toHomeRecentPatient,
@@ -68,7 +72,13 @@ export class PatientsService {
     return this.patientsRepository.count(clinicId);
   }
 
-  async create(clinicId: string, input: CreatePatientInput): Promise<Patient> {
+  /** `timeZone` is the clinic's: the birth date cannot be after its «today». */
+  async create(
+    clinicId: string,
+    input: CreatePatientInput,
+    timeZone: string,
+  ): Promise<Patient> {
+    this.assertBirthDateNotInFuture(input.birthDate, timeZone);
     return toPatient(await this.patientsRepository.create(clinicId, input));
   }
 
@@ -76,7 +86,9 @@ export class PatientsService {
     clinicId: string,
     patientId: string,
     input: UpdatePatientInput,
+    timeZone: string,
   ): Promise<Patient> {
+    this.assertBirthDateNotInFuture(input.birthDate, timeZone);
     const row = await this.patientsRepository.update(
       clinicId,
       patientId,
@@ -96,6 +108,18 @@ export class PatientsService {
     const row = await this.patientsRepository.findById(clinicId, patientId);
     if (!row) {
       throw patientNotFound();
+    }
+  }
+
+  // Before any lookup, like the schema rule it completes.
+  private assertBirthDateNotInFuture(
+    birthDate: string | undefined,
+    timeZone: string,
+  ): void {
+    if (birthDate !== undefined) {
+      assertNotAfterClinicToday(birthDate, clinicToday(this.clock, timeZone), [
+        'birthDate',
+      ]);
     }
   }
 }
