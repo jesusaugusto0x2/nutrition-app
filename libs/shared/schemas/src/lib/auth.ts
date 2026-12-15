@@ -133,17 +133,21 @@ export const signUpNameSchema = z
   .min(1)
   .max(SIGN_UP_NAME_MAX_LENGTH);
 
+/**
+ * The browser's zone, stored as the new clinic's. A zone this side does not
+ * accept (an offset, `Etc/…`, or a name newer than its ICU data) counts as
+ * absent instead of failing: an odd device must never block creating a
+ * clinic, which then starts in `DEFAULT_CLINIC_TIME_ZONE`.
+ */
+const newClinicTimeZoneSchema = timeZoneSchema.optional().catch(undefined);
+
 /** Body of `POST /api/auth/sign-up`. */
 export const signUpSchema = z.object({
   name: signUpNameSchema,
   email: emailSchema,
   password: passwordSchema,
   clinicName: signUpNameSchema,
-  /**
-   * The browser's zone, stored as the new clinic's time zone. Optional: the
-   * clinic falls back to `DEFAULT_CLINIC_TIME_ZONE`.
-   */
-  timeZone: timeZoneSchema.optional(),
+  timeZone: newClinicTimeZoneSchema,
 });
 
 export type SignUp = z.infer<typeof signUpSchema>;
@@ -151,8 +155,7 @@ export type SignUp = z.infer<typeof signUpSchema>;
 /** Body of `POST /api/auth/onboarding`. */
 export const onboardingSchema = z.object({
   clinicName: signUpNameSchema,
-  /** Same as in `signUpSchema`: the browser's zone for the new clinic. */
-  timeZone: timeZoneSchema.optional(),
+  timeZone: newClinicTimeZoneSchema,
 });
 
 export type Onboarding = z.infer<typeof onboardingSchema>;

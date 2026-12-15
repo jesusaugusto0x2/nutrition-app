@@ -200,14 +200,13 @@ describe('onboardingSchema', () => {
     expect(onboardingSchema.safeParse({ clinicName }).success).toBe(false);
   });
 
-  it('accepts an IANA time zone and rejects an offset', () => {
+  it('keeps an IANA time zone and ignores any other', () => {
     expect(
       onboardingSchema.parse({ clinicName: 'C', timeZone: 'Pacific/Auckland' }),
     ).toEqual({ clinicName: 'C', timeZone: 'Pacific/Auckland' });
     expect(
-      onboardingSchema.safeParse({ clinicName: 'C', timeZone: '+13:00' })
-        .success,
-    ).toBe(false);
+      onboardingSchema.parse({ clinicName: 'C', timeZone: '+13:00' }).timeZone,
+    ).toBeUndefined();
   });
 });
 
@@ -237,11 +236,28 @@ describe('signUpSchema', () => {
     { ...body, password: 'too short' },
     { ...body, clinicName: '   ' },
     { ...body, clinicName: 'a'.repeat(101) },
-    { ...body, timeZone: 'Etc/GMT+4' },
     { email: body.email, password: body.password },
   ])('rejects %o', (value) => {
     expect(signUpSchema.safeParse(value).success).toBe(false);
   });
+});
+
+describe('signUpSchema time zone', () => {
+  const body = {
+    name: 'Ana Torres',
+    email: 'ana@example.com',
+    password: 'correct horse battery staple',
+    clinicName: 'Consultorio Ana',
+  };
+
+  it.each(['Etc/GMT+4', 'Mars/Olympus_Mons', 42])(
+    'never fails because of an odd browser zone: %j',
+    (timeZone) => {
+      expect(
+        signUpSchema.parse({ ...body, timeZone }).timeZone,
+      ).toBeUndefined();
+    },
+  );
 });
 
 describe('forgotPasswordSchema', () => {
