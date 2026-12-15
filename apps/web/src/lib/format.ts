@@ -41,6 +41,16 @@ export function formatCountdown(totalSeconds: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+/** Minutes ahead of UTC as `UTC−4`, `UTC+5:30` or `UTC+0`. */
+export function formatUtcOffset(offsetMinutes: number): string {
+  const total = Math.abs(offsetMinutes);
+  const minutes = total % 60;
+  return [
+    `UTC${offsetMinutes < 0 ? MINUS : '+'}${Math.floor(total / 60)}`,
+    minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : '',
+  ].join('');
+}
+
 /** Decimal number with comma separator, e.g. `74,9`. */
 export function formatDecimal(value: number, fractionDigits = 1): string {
   return withMinus(numberFormat(fractionDigits).format(value));
