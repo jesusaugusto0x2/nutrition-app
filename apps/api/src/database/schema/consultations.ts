@@ -5,6 +5,7 @@ import {
   numeric,
   pgTable,
   text,
+  time,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { clinics } from './clinics';
@@ -22,6 +23,8 @@ export const consultations = pgTable(
       .notNull()
       .references(() => clinics.id),
     date: date({ mode: 'string' }).notNull(),
+    // Clinic-local hour, null when not recorded. Postgres returns `HH:MM:SS`.
+    time: time(),
     weightKg: numeric({ precision: 5, scale: 2, mode: 'number' }).notNull(),
     heightM: numeric({ precision: 3, scale: 2, mode: 'number' }),
     armCm: centimeters(),

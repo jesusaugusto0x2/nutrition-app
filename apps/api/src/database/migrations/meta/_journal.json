@@ -64,6 +64,13 @@
       "when": 1797302513204,
       "tag": "0008_clinic_time_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797305130658,
+      "tag": "0009_consultation_time",
+      "breakpoints": true
     }
   ]
 }

@@ -165,6 +165,9 @@ const NOISE = [0, 0.3, -0.2, 0.1];
 const DAYS_BETWEEN_VISITS = 30;
 // How many seed patients start as recently viewed on the home screen.
 const RECENTLY_VIEWED = 4;
+// Hour of the latest visit, per patient; older visits have none, like the
+// consultations recorded before the hour existed (#118).
+const LATEST_VISIT_HOURS = ['09:15', '10:30', '08:00', '15:45'];
 
 function round(value: number, decimals: number): number {
   const factor = 10 ** decimals;
@@ -239,6 +242,10 @@ async function seed(db: Database): Promise<void> {
         patientId: patient.id,
         clinicId: SEED_CLINIC_ID,
         date: daysAgo((profile.visits - 1 - visit) * DAYS_BETWEEN_VISITS + 3),
+        time:
+          visit === profile.visits - 1
+            ? (LATEST_VISIT_HOURS[index] ?? null)
+            : null,
         weightKg: measure(profile.weightKg, visit, 1),
         heightM: measure(profile.heightM, visit, 2),
         waistCm: measure(profile.waistCm, visit, 1),
