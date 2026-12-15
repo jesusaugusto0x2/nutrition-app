@@ -31,6 +31,33 @@ export function EmptyState({
 }
 
 /**
+ * A whole screen without data, e.g. «Archivados» with nobody in it: what
+ * would be here and how it gets here. `action` is a link or button.
+ */
+export function EmptyPage({
+  icon: Icon,
+  title,
+  children,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col items-center gap-3 rounded-card border bg-surface px-5 py-8 text-center">
+      <span className="flex size-16 items-center justify-center rounded-full bg-primary-soft text-primary">
+        <Icon aria-hidden className="size-7.5" />
+      </span>
+      <h2 className="m-0 text-section font-bold">{title}</h2>
+      <p className="m-0 max-w-[420px]">{children}</p>
+      {action}
+    </section>
+  );
+}
+
+/**
  * Spec 35: a future feature, visibly unavailable. Not interactive, so it
  * carries no `aria-disabled` (ignored on an article); the «Próximamente»
  * badge says it in words.

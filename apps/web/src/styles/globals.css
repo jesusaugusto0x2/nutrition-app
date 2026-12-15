@@ -40,6 +40,7 @@
   /* Status */
   --amber: #8f5512; /* "subió", Sobrepeso */
   --amber-soft: #faeedc;
+  --amber-border: #efd9b8; /* archived patient banner */
   --info: #2c5a86; /* azul: clinical diagnoses, percentile note, Bajo peso */
   --info-soft: #e4edf6;
   --rust: #8a3b12; /* oxido: Obesidad, Quitar */
@@ -90,6 +91,7 @@
   --color-primary-foreground-muted: var(--primary-foreground-muted);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
+  --color-amber-border: var(--amber-border);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-rust: var(--rust);
