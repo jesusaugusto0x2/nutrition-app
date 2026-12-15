@@ -580,6 +580,13 @@ them. Each one only reads what the one before it set:
   the placeholder portal header (same menu, opening downwards). The portal
   gets its own sidebar and bottom bar (Inicio, Progreso, Mi cuenta) with its
   screens.
+- **«Consultorio» (#142)** sits in the staff panel and menu, for every role:
+  clinic name and «zona horaria», leading to `/consultorio`
+  ([architecture.md](architecture.md#time-zones-and-calendar-dates)). On
+  phones the link closes the menu and marks «Cuenta» as the current cell. The
+  design draws the desktop account as a button that opens a menu, with a
+  «Mi cuenta» entry; the app keeps the always-open panel, and staff have no
+  account page yet, so that entry is not there.
 - **Layout slots, not imports:** `Sidebar` and `BottomNav` take an optional
   `account` node, so generic navigation never reads the session. The layouts
   pass the wired versions from `features/auth/components/signed-in-account.tsx`,

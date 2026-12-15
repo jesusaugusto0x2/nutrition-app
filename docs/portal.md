@@ -459,7 +459,7 @@ child. Design: `Perfiles-elegir-*`, `Perfiles-cambiar-*`,
   screen if the profile list comes back empty after the guard. It says
   nothing about which grant ended or why.
 - **«Mi portal»** in the staff app: `SidebarAccount` and `BottomNavAccount`
-  of `_clinic` take `portalLink`, and `AccountPanel` shows «Mi portal · Tu
+  of `_clinic` take `staff`, and `AccountPanel` shows «Mi portal · Tu
   progreso como paciente» (a link to `/portal`) only when `/api/auth/me`
   lists portal profiles. The portal's own account panel never shows it.
 - **Seed:** `portal@example.com` (password `nutri-dev-password`) is guardian
