@@ -164,6 +164,8 @@ mixed:
 - **Calendar dates** (`consultations.date`, birth date, history date) are a
   day somebody wrote down. They have no hour, so there is nothing to convert:
   «02/06/2026» is the same for everyone.
+  `consultations.time` (#118) is the same kind of data: the hour on the
+  clinic's wall, stored without a zone and never converted.
 
 «Today» is a calendar date, so it depends on a zone, and that zone is **the
 clinic's** (`clinics.time_zone`, an IANA name, default `America/Caracas`),

@@ -589,6 +589,55 @@ such button.
   the button («No pudimos eliminar la consulta. Inténtalo de nuevo.»); the
   form and its unsaved edits stay.
 
+### Consultation hour and type (#118)
+
+**Status: implemented.** Decided on 2026-12-10 (comment on #118): an optional
+stored hour, and a type that is derived, never stored.
+
+- **`consultations.time`** (migration `0009_consultation_time`) is a nullable
+  `time` without time zone: the clinic-local hour somebody wrote down, like
+  `date` next to it. The API speaks `HH:MM` (`timeOfDaySchema`); Postgres
+  returns seconds and the mapper cuts them. Optional on create and update;
+  since `PATCH` replaces every field (#76), a client that omits it clears it,
+  so the edit form always sends it. Consultations from before #118 have none.
+- **`type`** is `first` («Primera consulta») for the patient's oldest
+  non-deleted consultation and `follow_up` («Control») for the rest. It is
+  computed on every read and in the answer of a create or update; a `type`
+  sent by a client is ignored. Deleting or re-dating a consultation can move
+  «first» to another one, with nothing to migrate. «Seguimiento online» was
+  left out: it would need a stored type.
+- **One order, everywhere:** date, hour, `created_at`, id, in
+  `consultationOrder` (`apps/api/src/database/consultation-order.ts`). The
+  list, the weights of the patient list, «previous», «first» and today's list
+  all use it; never write that order by hand. The web compares with
+  `comesAfter` (`record-draft.ts`).
+- **A consultation without an hour counts as the last of its day.** It has to
+  go somewhere, and this is where the design puts it in Inicio («al final de
+  la lista»). Consequence: after a 15:00 visit and an older one saved without
+  an hour on the same day, the one without an hour is the latest. Adding its
+  hour fixes it.
+- **Pre-filled with «now» in the clinic's zone** (`momentIn`, over
+  `timeOfDayIn` in `@nutri/utils`), never the device's. It is only true for
+  today, so while the user has not typed an hour it follows the date: another
+  date empties it, and «Hoy» offers the hour of that click. A typed or
+  cleared hour is never touched again.
+- **Typing it:** `parseTimeInput` accepts `09:15`, `9:15`, `0915` and `915`,
+  because a phone's numeric keypad has no colon; leaving the field shows how
+  it was read. An unreadable hour blocks saving and is explained on leaving
+  the field.
+- **No «not in the future» rule for the hour**: the rule stays on the date.
+- **The live diff hides** when the typed date and hour come before the
+  previous consultation, as it already did for an earlier date.
+- **The form has no type selector**, although the proposal board drew one:
+  the decision made it derived.
+- **The portal does not show the hour or the type.** Its responses are
+  unchanged (allowlist in `portalConsultationSchema`); only its order follows
+  the hour.
+- The profile's consultation cards show «09:15 · Control» under the date.
+  Control de medidas keeps its own tags («Última consulta», «Consulta 2 de
+  4»), and its oldest row already said «Primera consulta».
+- The seed gives an hour to the latest visit of the first four patients.
+
 ## Navigation
 
 ### Coming soon screen (#89)
@@ -640,17 +689,17 @@ opened. The screen itself is #86.
   (`defaultPreload: 'intent'`), which is not a visit. The web sends it from
   the profile layout since #86 (see «Home screen» below). The stamp keeps
   `updated_at` unchanged: a view is not an edit of the patient's data.
-- **Today's consultations come in registration order** (`created_at`),
-  since there is no hour. Each carries the weight change against the same
-  patient's previous non-deleted consultation by `(date, created_at)`: a
+- **Today's consultations come by hour**, then those without one in
+  registration order (see «Consultation hour and type»). Each carries the
+  weight change against the same patient's previous non-deleted consultation
+  in that same order: a
   second consultation on the same day compares with the first one. A first
   consultation has `weightChangeKg: null`, not `0`, so the screen can tell
   «first visit» from «no change». The change is rounded to two decimals in
   the mapper (same float-leak reason as the list's trend, #77).
   Consultations of soft-deleted patients do not count.
-- **Hour and type are not in the model.** The design shows «09:15 ·
-  Control»; inventing them is out of scope here. #118 holds that product
-  decision, and the payload has room to grow if it is approved.
+- **Hour and type** came with #118: each consultation of the day carries
+  `time` (or null) and the derived `type`.
 - **Own module (`modules/home`), no repository.** It owns no data: the
   service reads through `PatientsService` and `ConsultationsService`, as
   cross-module access must (CLAUDE.md §5). The queries live in the
@@ -686,10 +735,12 @@ in, `/` and the «Inicio» nav item all land there (`homePath()` returns
   whose rows are divided by lines, two columns side by side, as designed.
   The rows are the catalog's `PatientRow` (`today`, `recent`), restyled on
   desktop by class, so no new spec component was needed.
-- **Not built, on purpose:** the consultation hour and type the design
-  shows (#118 decides whether the model grows them; `PatientRow` already
-  takes a `time`), and the phone's top bar with the brand: no other staff
-  screen has one, and the bottom bar already names the section.
+- **Hour and type** (#118): «09:15», then «27 años · Control». A list where
+  only some have an hour shows «—» for the rest, and one where none has an
+  hour has no hour column. The weight sits under the name, and at the end of
+  the row from `xl`.
+- **Not built, on purpose:** the phone's top bar with the brand: no other
+  staff screen has one, and the bottom bar already names the section.
 - **Recording views:** the `$patientId` layout calls
   `useRecordPatientView`, which posts `.../views` once per visit to a
   patient's area: moving between tabs and forms of the same patient keeps
