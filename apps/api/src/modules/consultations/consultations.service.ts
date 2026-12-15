@@ -40,8 +40,8 @@ export class ConsultationsService {
   }
 
   /**
-   * For the home screen: the clinic's consultations on `date`, in the order
-   * they were registered, with each patient's weight change.
+   * For the home screen: the clinic's consultations on `date`, by hour and
+   * then those without one, with each patient's type and weight change.
    */
   async listOnDate(
     clinicId: string,

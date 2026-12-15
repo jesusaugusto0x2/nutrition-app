@@ -66,6 +66,8 @@ describe('HomeService', () => {
     now = new Date('2026-12-04T15:00:00.000Z');
     const consultation = {
       id: '00000000-0000-4000-8000-00000000000c',
+      time: '09:15',
+      type: 'follow_up',
       patient,
       weightKg: 58.4,
       weightChangeKg: 1.3,

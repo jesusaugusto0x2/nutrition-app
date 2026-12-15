@@ -24,6 +24,8 @@ const CLINIC_CONSULTATION: Consultation = {
   id: '00000000-0000-4000-8000-000000000030',
   patientId: GRANT.patientId,
   date: '2026-06-02',
+  time: '09:15',
+  type: 'first',
   weightKg: 66.9,
   heightM: 1.62,
   armCm: 28,

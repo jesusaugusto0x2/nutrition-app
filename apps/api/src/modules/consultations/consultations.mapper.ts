@@ -1,4 +1,8 @@
-import type { Consultation, HomeTodayConsultation } from '@nutri/schemas';
+import type {
+  Consultation,
+  ConsultationType,
+  HomeTodayConsultation,
+} from '@nutri/schemas';
 import type {
   ConsultationRow,
   DayConsultationRow,
@@ -10,6 +14,8 @@ export function toConsultation(row: ConsultationRow): Consultation {
     id: row.id,
     patientId: row.patientId,
     date: row.date,
+    time: toTimeOfDay(row.time),
+    type: toType(row.isFirst),
     weightKg: row.weightKg,
     heightM: row.heightM,
     armCm: row.armCm,
@@ -32,6 +38,8 @@ export function toHomeTodayConsultation(
 ): HomeTodayConsultation {
   return {
     id: row.id,
+    time: toTimeOfDay(row.time),
+    type: toType(row.isFirst),
     patient: row.patient,
     weightKg: row.weightKg,
     weightChangeKg:
@@ -39,4 +47,13 @@ export function toHomeTodayConsultation(
         ? null
         : Math.round((row.weightKg - row.previousWeightKg) * 100) / 100,
   };
+}
+
+/** Postgres returns `time` with seconds; the API speaks `HH:MM`. */
+function toTimeOfDay(time: string | null): string | null {
+  return time === null ? null : time.slice(0, 5);
+}
+
+function toType(isFirst: boolean): ConsultationType {
+  return isFirst ? 'first' : 'follow_up';
 }

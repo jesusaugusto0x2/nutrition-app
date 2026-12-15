@@ -228,6 +228,153 @@ describe('ConsultationsRepository', () => {
     ).resolves.toHaveLength(1);
   });
 
+  describe('hour, order and first consultation', () => {
+    const DAY = '2026-12-04';
+
+    async function patientWith(
+      rows: { weightKg: number; date?: string; time?: string }[],
+    ) {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+      const ids: string[] = [];
+      for (const [index, row] of rows.entries()) {
+        const { id } = await insertConsultation(
+          connection.db,
+          clinic.id,
+          patient.id,
+          {
+            date: DAY,
+            createdAt: new Date(Date.UTC(2026, 11, 4, 12, index)),
+            ...row,
+          },
+        );
+        ids.push(id);
+      }
+      const list = () => repository.findByPatient(clinic.id, patient.id);
+      return { clinic, patient, ids, list };
+    }
+
+    const summary = (
+      rows: { weightKg: number; isFirst: boolean }[],
+    ): [number, boolean][] => rows.map((row) => [row.weightKg, row.isFirst]);
+
+    it('orders one day by hour, whatever the registration order', async () => {
+      const { clinic, list } = await patientWith([
+        { weightKg: 1, time: '15:00' },
+        { weightKg: 2, time: '09:15' },
+      ]);
+
+      expect(summary(await list())).toEqual([
+        [1, false],
+        [2, true],
+      ]);
+      // Home reads the same order the other way round, and «previous» too.
+      const day = await repository.findOnDate(clinic.id, DAY);
+      expect(
+        day.map((row) => [row.weightKg, row.previousWeightKg, row.isFirst]),
+      ).toEqual([
+        [2, null, true],
+        [1, 2, false],
+      ]);
+    });
+
+    it('counts a consultation without an hour as the last of its day', async () => {
+      const { clinic, list } = await patientWith([
+        { weightKg: 1 },
+        { weightKg: 2 },
+        { weightKg: 3, time: '23:59' },
+        { weightKg: 4, date: '2026-12-05', time: '00:00' },
+      ]);
+
+      expect(summary(await list())).toEqual([
+        [4, false],
+        [2, false],
+        [1, false],
+        [3, true],
+      ]);
+      const day = await repository.findOnDate(clinic.id, DAY);
+      expect(day.map((row) => row.weightKg)).toEqual([3, 1, 2]);
+    });
+
+    it('returns on create whether the new one is the first', async () => {
+      const { clinic, patient } = await patientWith([{ weightKg: 1 }]);
+
+      const later = await repository.create(clinic.id, patient.id, {
+        date: '2026-12-05',
+        weightKg: 2,
+      });
+      const backdated = await repository.create(clinic.id, patient.id, {
+        date: '2026-12-01',
+        time: '08:30',
+        weightKg: 3,
+      });
+
+      expect(later).toMatchObject({ isFirst: false, time: null });
+      expect(backdated).toMatchObject({ isFirst: true, time: '08:30:00' });
+    });
+
+    it('moves «first» when a consultation is re-dated or deleted', async () => {
+      const { clinic, patient, ids, list } = await patientWith([
+        { weightKg: 1, date: '2026-12-01' },
+        { weightKg: 2, date: '2026-12-02' },
+        { weightKg: 3, date: '2026-12-03' },
+      ]);
+
+      const moved = await repository.update(clinic.id, patient.id, ids[0], {
+        date: DAY,
+        weightKg: 1,
+      });
+      expect(moved?.isFirst).toBe(false);
+      expect(summary(await list())).toEqual([
+        [1, false],
+        [3, false],
+        [2, true],
+      ]);
+
+      await repository.softDelete(clinic.id, patient.id, ids[1], new Date());
+      expect(summary(await list())).toEqual([
+        [1, false],
+        [3, true],
+      ]);
+    });
+
+    it('updates the hour, and clears it when the update omits it', async () => {
+      const { clinic, patient, ids } = await patientWith([
+        { weightKg: 1, time: '09:15' },
+      ]);
+      const input = { date: DAY, weightKg: 1 };
+
+      const changed = await repository.update(clinic.id, patient.id, ids[0], {
+        ...input,
+        time: '10:00',
+      });
+      const cleared = await repository.update(
+        clinic.id,
+        patient.id,
+        ids[0],
+        input,
+      );
+
+      expect(changed?.time).toBe('10:00:00');
+      expect(cleared?.time).toBeNull();
+    });
+
+    it("is never affected by another patient's or clinic's consultations", async () => {
+      const { clinic, list } = await patientWith([{ weightKg: 1 }]);
+      const neighbour = await insertPatient(connection.db, clinic.id);
+      await insertConsultation(connection.db, clinic.id, neighbour.id, {
+        date: '2026-01-01',
+      });
+      const other = await insertClinic(connection.db);
+      const foreign = await insertPatient(connection.db, other.id);
+      await insertConsultation(connection.db, other.id, foreign.id, {
+        date: '2026-01-01',
+      });
+
+      expect(summary(await list())).toEqual([[1, true]]);
+    });
+  });
+
   describe('findOnDate', () => {
     const DAY = '2026-12-04';
 
@@ -270,6 +417,8 @@ describe('ConsultationsRepository', () => {
       expect(result).toEqual([
         {
           id: first.id,
+          time: null,
+          isFirst: true,
           weightKg: 58.4,
           previousWeightKg: null,
           patient: {
@@ -282,6 +431,7 @@ describe('ConsultationsRepository', () => {
         },
         expect.objectContaining({
           id: second.id,
+          isFirst: false,
           weightKg: 70.2,
           previousWeightKg: 71.5,
         }),

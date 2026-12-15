@@ -190,6 +190,31 @@ describe('PatientsRepository', () => {
       expect(row.previousWeight).toBe(71);
     });
 
+    it('orders two consultations of one day by hour, like the profile', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id);
+      await insertConsultation(connection.db, clinic.id, patient.id, {
+        date: '2026-03-10',
+        time: '15:00',
+        weightKg: 69,
+        createdAt: new Date('2026-03-10T12:00:00Z'),
+      });
+      // Registered later, but it happened in the morning.
+      await insertConsultation(connection.db, clinic.id, patient.id, {
+        date: '2026-03-10',
+        time: '09:15',
+        weightKg: 70,
+        createdAt: new Date('2026-03-10T20:00:00Z'),
+      });
+
+      const [row] = await repository.findList(clinic.id, {
+        sort: 'recent',
+        status: 'active',
+      });
+
+      expect(row).toMatchObject({ currentWeight: 69, previousWeight: 70 });
+    });
+
     it('returns null weights for a patient without consultations', async () => {
       const clinic = await insertClinic(connection.db);
       await insertPatient(connection.db, clinic.id);
