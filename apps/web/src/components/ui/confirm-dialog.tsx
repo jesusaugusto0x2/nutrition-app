@@ -38,7 +38,10 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
-  /** Disables both buttons while the action runs. */
+  /**
+   * Disables both buttons while the action runs. The confirm button keeps the
+   * focus, so a retry after an error is one key away.
+   */
   busy?: boolean;
   tone?: 'danger' | 'primary';
 }) {
@@ -78,6 +81,9 @@ export function ConfirmDialog({
             <Button
               variant={tone}
               disabled={busy}
+              // It has the focus when clicked: losing it to the page would
+              // make a keyboard user tab back here to retry.
+              focusableWhenDisabled
               aria-busy={busy || undefined}
               onClick={onConfirm}
             >

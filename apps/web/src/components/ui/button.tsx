@@ -11,6 +11,10 @@ const buttonVariants = cva(
   [
     'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2.5 font-bold whitespace-nowrap no-underline transition-colors select-none',
     'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-muted-foreground',
+    // `focusableWhenDisabled` sets `aria-disabled` instead of `disabled`, so
+    // the hover colors still apply and have to be overridden too.
+    'aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-disabled aria-disabled:text-muted-foreground',
+    'aria-disabled:hover:bg-disabled aria-disabled:hover:text-muted-foreground',
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-6",
   ],
   {
