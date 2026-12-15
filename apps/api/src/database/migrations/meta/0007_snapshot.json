@@ -1,5 +1,5 @@
 {
-  "id": "22880158-470e-494c-aeac-d8ff9a64b600",
+  "id": "4e4d2b0a-4326-43ad-b446-13c7b150c33c",
   "prevId": "850ffce9-2bf1-4ed1-bfa8-4149fed9644a",
   "version": "7",
   "dialect": "postgresql",
@@ -332,13 +332,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'America/Caracas'"
         }
       },
       "indexes": {},
@@ -1312,6 +1305,12 @@
         },
         "last_viewed_at": {
           "name": "last_viewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

@@ -33,6 +33,8 @@ export interface InvitationByToken {
   patientFirstName: string;
   /** A soft-deleted patient makes the link invalid. */
   patientDeleted: boolean;
+  /** So does an archived one, until the patient is restored. */
+  patientArchived: boolean;
 }
 
 export type NewPortalInvitation = Pick<
@@ -183,6 +185,7 @@ export class PortalInvitationsRepository {
         clinicName: clinics.name,
         patientFirstName: patients.firstName,
         patientDeletedAt: patients.deletedAt,
+        patientArchivedAt: patients.archivedAt,
       })
       .from(portalInvitations)
       .innerJoin(
@@ -202,8 +205,12 @@ export class PortalInvitationsRepository {
     if (!row) {
       return null;
     }
-    const { patientDeletedAt, ...rest } = row;
-    return { ...rest, patientDeleted: patientDeletedAt !== null };
+    const { patientDeletedAt, patientArchivedAt, ...rest } = row;
+    return {
+      ...rest,
+      patientDeleted: patientDeletedAt !== null,
+      patientArchived: patientArchivedAt !== null,
+    };
   }
 
   /**

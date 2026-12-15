@@ -11,6 +11,7 @@ import {
 import { createQueryClient } from '@/app/query-client';
 import { createAppRouter } from '@/app/router';
 import { t } from '@/i18n';
+import { freezeClock } from '../testing';
 
 const PASSWORD = 'una frase larga y fácil';
 
@@ -317,7 +318,7 @@ describe('SignUpForm', () => {
 
   describe('resending the link', () => {
     it('resends to the normalized address and waits before the next one', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+      freezeClock();
       const fetchMock = stubApi();
       await openSignUp();
       await signUpAndWait();
@@ -340,7 +341,7 @@ describe('SignUpForm', () => {
     });
 
     it('says when another link can be sent while rate limited', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+      freezeClock();
       stubApi({ resend: () => throttled('300') });
       await openSignUp();
       await signUpAndWait();

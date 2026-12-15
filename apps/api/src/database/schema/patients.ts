@@ -29,6 +29,10 @@ export const patients = pgTable(
     // When someone in the clinic last opened the profile: the home screen's
     // «Vistos recientemente». Null until the first view.
     lastViewedAt: timestamp({ withTimezone: true }),
+    // When the patient was archived: hidden from the list, search, home and
+    // portal, but kept whole and restorable. Not a delete (that is
+    // deleted_at). Null while active.
+    archivedAt: timestamp({ withTimezone: true }),
     ...softDeleteColumn,
   },
   (table) => [

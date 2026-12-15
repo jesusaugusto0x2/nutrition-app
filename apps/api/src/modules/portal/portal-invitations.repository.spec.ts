@@ -311,6 +311,7 @@ describe('PortalInvitationsRepository', () => {
         clinicName: 'Nutrición Rojas',
         patientFirstName: 'Laura',
         patientDeleted: false,
+        patientArchived: false,
       });
     });
 
@@ -331,6 +332,22 @@ describe('PortalInvitationsRepository', () => {
 
       const found = await repository.findByTokenHash(invitation.tokenHash);
       expect(found?.patientDeleted).toBe(true);
+    });
+
+    it('reports an archived patient', async () => {
+      const clinic = await insertClinic(connection.db);
+      const patient = await insertPatient(connection.db, clinic.id, {
+        archivedAt: YESTERDAY,
+      });
+      const inviter = await insertUser(connection.db);
+      const invitation = newInvitation(patient.id, inviter.id);
+      await repository.create(clinic.id, invitation);
+
+      const found = await repository.findByTokenHash(invitation.tokenHash);
+      expect(found).toMatchObject({
+        patientDeleted: false,
+        patientArchived: true,
+      });
     });
 
     it('also works inside a transaction, locking the row', async () => {

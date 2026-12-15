@@ -203,6 +203,7 @@ export class PortalInvitationsService {
   ): Promise<PortalInvitationWithLink> {
     const inviter = await this.requireManager(clinicId, user);
     const patient = await this.patients.getById(clinicId, patientId);
+    assertNotArchived(patient);
     const email = normalizeEmail(input.email);
     const now = this.clock.now();
     const token = generateOpaqueToken();
@@ -247,6 +248,7 @@ export class PortalInvitationsService {
   ): Promise<PortalInvitationWithLink> {
     const inviter = await this.requireManager(clinicId, user);
     const patient = await this.patients.getById(clinicId, patientId);
+    assertNotArchived(patient);
     const now = this.clock.now();
     const token = generateOpaqueToken();
 
@@ -353,8 +355,9 @@ export class PortalInvitationsService {
 
 /**
  * The state of the invitation behind a link (docs/portal.md):
- * - unknown token (never issued, or replaced by a resend) or a soft-deleted
- *   patient: `invalid`;
+ * - unknown token (never issued, or replaced by a resend), a soft-deleted
+ *   patient or an archived one: `invalid` (an archived patient's link works
+ *   again after a restore, while it has not expired);
  * - accepted: `used`;
  * - cancelled by the clinic before it expired: `invalid`;
  * - past `expires_at`: `expired`, also when a later invitation closed it
@@ -365,7 +368,7 @@ export function invitationState(
   invitation: InvitationByToken | null,
   now: Date,
 ): 'pending' | PortalInvitationClosedState {
-  if (!invitation || invitation.patientDeleted) {
+  if (!invitation || invitation.patientDeleted || invitation.patientArchived) {
     return 'invalid';
   }
   if (invitation.acceptedAt) {
@@ -382,6 +385,19 @@ export function invitationState(
 
 function expiryFrom(now: Date): Date {
   return new Date(now.getTime() + PORTAL_INVITATION_TTL_DAYS * DAY_MS);
+}
+
+/**
+ * An archived patient cannot be invited (nor a link resent): the portal would
+ * not show them. Restore the patient first.
+ */
+function assertNotArchived(patient: Patient): void {
+  if (patient.archivedAt !== null) {
+    throw new ConflictException({
+      code: 'PATIENT_ARCHIVED',
+      message: 'The patient is archived',
+    });
+  }
 }
 
 function invitationPending(): ConflictException {

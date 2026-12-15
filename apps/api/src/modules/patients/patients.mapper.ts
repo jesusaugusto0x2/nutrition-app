@@ -19,6 +19,7 @@ export function toPatient(row: PatientRow): Patient {
     sex: row.sex,
     phone: row.phone,
     address: row.address,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

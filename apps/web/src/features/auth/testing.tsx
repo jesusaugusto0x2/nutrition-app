@@ -23,6 +23,19 @@ export function apiError(status: number, code: string) {
   };
 }
 
+/**
+ * Freezes the clock for countdown specs: `Date` and the one-second interval
+ * of `useSecondsUntil` move only with `vi.advanceTimersByTime`, so a
+ * countdown shows exactly the second the spec expects. `setTimeout` stays
+ * real, so `findBy*`, `waitFor` and the fetch stubs run as usual. Never use
+ * `shouldAdvanceTime` for these: the fake clock then follows real time, and
+ * a loaded machine that takes over a second between the 429 and the
+ * assertion sees the countdown tick (docs/ci.md, "Flaky tests").
+ */
+export function freezeClock() {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+}
+
 export const accepted = () => new Response(null, { status: 202 });
 export const noContent = () => new Response(null, { status: 204 });
 export const signedOut = () => json(401, apiError(401, 'UNAUTHORIZED'));

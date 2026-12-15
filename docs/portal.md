@@ -211,6 +211,16 @@ token or an email.
   soft-deleted. `PatientAccessRepository` applies that condition in every
   lookup that serves access (`findGrantsByUser`, `findAllByUser`,
   `findProfilesByUser`, `findActiveByPatient`).
+- **An archived patient (#130) is hidden from the portal, not revoked.**
+  The three lookups that serve the portal (`findGrantsByUser`,
+  `findAllByUser`, `findProfilesByUser`) also require
+  `patients.archived_at IS NULL`, so the profile disappears (a user left with
+  none gets `portalAccessEnded` and «Sin acceso») and comes back on restore
+  with the same grant. The clinic's list (`findActiveByPatient`) still shows
+  the grants. An archived patient's invitation link reads as `invalid` and
+  cannot be accepted; creating or resending one answers 409
+  `PATIENT_ARCHIVED`. Details:
+  [patients.md](patients.md#archiving-a-patient-130).
 - **`PortalAccessGuard`** loads the active grants of the user. It sets
   `request.portalGrants` (`{ accessId, patientId, clinicId }`) and
   `request.portalPatientIds`, and answers 403 when there are none, so a
