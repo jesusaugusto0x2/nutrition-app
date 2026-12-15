@@ -13,6 +13,7 @@ import {
   formatQuantityWithUnit,
   formatShortDate,
   formatSignedQuantity,
+  formatUtcOffset,
 } from './format';
 
 describe('formatDate', () => {
@@ -166,5 +167,17 @@ describe('formatSignedQuantity', () => {
   it('formats the signed difference without unit', () => {
     expect(formatSignedQuantity(-2.3, 'weight')).toBe('\u22122,3');
     expect(formatSignedQuantity(1, 'length')).toBe('+1');
+  });
+});
+
+describe('formatUtcOffset', () => {
+  it.each([
+    [-240, 'UTC−4'],
+    [0, 'UTC+0'],
+    [330, 'UTC+5:30'],
+    [-570, 'UTC−9:30'],
+    [840, 'UTC+14'],
+  ])('formats %d minutes as %s', (minutes, text) => {
+    expect(formatUtcOffset(minutes)).toBe(text);
   });
 });

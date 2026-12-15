@@ -36,6 +36,51 @@ export function SuccessNotice({
 }
 
 /**
+ * Dark notice that floats over the bottom of the screen after an action that
+ * moved something out of sight, e.g. «Laura Méndez se archivó» with
+ * «Restaurar». It is sticky, not fixed: put it last in the page's column and
+ * it keeps its own space at the end, so it never covers the last row. On
+ * phones it stops above the bottom bar.
+ */
+export function FloatingNotice({
+  children,
+  description,
+  action,
+  className,
+}: {
+  children: ReactNode;
+  description?: ReactNode;
+  /** The way back, a `text` button. */
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        'sticky bottom-21 z-10 mx-auto flex w-full max-w-[560px] items-center gap-3 rounded-card-sm bg-foreground py-2.5 pr-2.5 pl-4.5 text-base text-primary-foreground shadow-popover md:bottom-8',
+        className,
+      )}
+    >
+      <CheckIcon
+        aria-hidden
+        className="size-5 flex-none text-primary-foreground-muted"
+        strokeWidth={2.4}
+      />
+      <div className="flex min-h-touch min-w-0 flex-1 flex-col justify-center">
+        <span className="font-bold">{children}</span>
+        {description && (
+          <span className="text-sm text-primary-foreground-muted">
+            {description}
+          </span>
+        )}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/**
  * Spec 32: after removing something. «Deshacer» stays until the next add
  * or remove.
  */

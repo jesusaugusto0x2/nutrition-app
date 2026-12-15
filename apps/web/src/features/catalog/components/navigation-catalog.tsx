@@ -77,6 +77,14 @@ export function NavigationCatalog() {
         <CatalogRow label={samples.accountStates.normal}>
           <AccountPanel {...account} className="max-w-sidebar" />
         </CatalogRow>
+        <CatalogRow label={samples.accountStates.staff}>
+          <AccountPanel
+            {...account}
+            clinicName={samples.clinicName}
+            portalLink
+            className="max-w-sidebar"
+          />
+        </CatalogRow>
         <CatalogRow label={samples.accountStates.signingOut}>
           <AccountPanel {...account} signingOut className="max-w-sidebar" />
         </CatalogRow>

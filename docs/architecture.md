@@ -199,12 +199,34 @@ day: before #131 the API accepted a consultation dated tomorrow from 20:00 on.
   and the clinic starts in the default: an odd device never blocks creating
   a clinic.
 - **Changing it.** `PATCH /api/clinic/settings { timeZone }`, owner only (403
-  otherwise). It is strict: an unknown zone answers 400. No screen offers it
-  yet (#142). Changing the zone rewrites nothing; stored dates stay as
-  written.
+  otherwise). It is strict: an unknown zone answers 400. Changing the zone
+  rewrites nothing; stored dates stay as written.
+- **The screen** is `/consultorio` (#142, `features/clinic-settings`), in the
+  staff account menu for everyone: the owner changes the zone after a
+  confirmation, the rest of the team reads it. Saving updates `me`, drops the
+  cached Inicio and refreshes the portal queries, so every «today» follows
+  without signing out.
 - **Accepted names** (`timeZoneSchema`): `Area/Location` names known to
   `Intl`, and `UTC`. Offsets (`-04:00`) and `Etc/…` are rejected: they ignore
   daylight saving, and `Etc/GMT+4` means UTC−4.
+
+**The list of zones** the owner chooses from is a table in the web app, not
+what the browser offers:
+
+- `zone-table.ts` holds the zones of each country from the IANA database
+  (`zone.tab`, 418 zones) and the 19 aliases browsers still report.
+  `Intl.supportedValuesOf('timeZone')` has no countries, and it answers
+  `America/Buenos_Aires` or `America/Argentina/Buenos_Aires` depending on the
+  browser. The alias map keeps one entry per zone and recognises a zone saved
+  under either name; one outside the table (`UTC`) still shows, named after
+  itself.
+- Country names come from `Intl.DisplayNames`. Spanish city names are not in
+  `Intl`, so `i18n/time-zone-cities.ts` has the ones that differ from the
+  zone's name, from Unicode CLDR. It is apart from `es.ts` so only this
+  screen's chunk carries it.
+- **Updating it:** `zones.spec.ts` fails when the runtime (a newer Node) knows
+  a zone the table lacks; add it under its country. A zone the browser does
+  not know yet is left out of the list, since its time cannot be shown.
 
 Rejected: sending the browser's zone or date with every request. It puts a
 business rule in every client, a travelling nutritionist or a wrong device

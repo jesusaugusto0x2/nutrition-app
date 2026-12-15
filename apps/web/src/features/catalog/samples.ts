@@ -61,6 +61,11 @@ export const catalog = {
     comingSoonCard: '35 · Tarjeta Próximamente',
     saveBar: '36 · Barra de guardado (móvil)',
     confirmDialog: 'Diálogo de confirmación (sin número en la especificación)',
+    actionMenu: 'Menú «Más acciones» (menú en escritorio, hoja en móvil)',
+    timeZone: 'Elegir zona horaria (sin número en la especificación)',
+    floatingNotice: 'Aviso flotante (archivar y restaurar)',
+    emptyPage: 'Pantalla vacía',
+    archived: 'Paciente archivado: aviso de la ficha y filas',
     portalProfile: 'Portal · Perfil activo y consultorio',
     portalProfiles: 'Portal · Perfiles: cambiar, elegir y sin acceso',
     portalNotes: 'Portal · Notas de solo lectura',
@@ -167,7 +172,14 @@ export const catalog = {
     },
     backToProfile: 'Ficha de Laura Méndez',
     account: { name: 'Carmen Rojas', email: 'carmen.rojas@ejemplo.com' },
+    clinicName: 'Nutrición Rojas',
+    timeZoneStates: {
+      normal: 'Elegir y confirmar',
+      saving: 'Al elegir: guardando',
+      failed: 'Al elegir: no se pudo guardar',
+    },
     accountStates: {
+      staff: 'En el consultorio',
       normal: 'Normal',
       signingOut: 'Cerrando sesión',
       failed: 'No se pudo cerrar',
@@ -181,6 +193,11 @@ export const catalog = {
       description: 'La nota dejará de aparecer en la ficha del paciente.',
       confirm: 'Eliminar',
       cancel: 'Cancelar',
+    },
+    archivedStates: {
+      manager: 'Dueña o nutricionista',
+      assistant: 'Asistente (solo lectura)',
+      card: 'Tarjeta móvil',
     },
     saveBarStates: {
       ready: 'Listo',
