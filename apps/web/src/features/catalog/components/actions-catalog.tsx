@@ -18,6 +18,7 @@ import { GoogleButton } from '@/features/auth/components/google-button';
 import { t } from '@/i18n';
 import { catalog } from '../samples';
 import { CatalogRow, CatalogSection } from './catalog-section';
+import { TimeZoneSection } from './time-zone-catalog';
 
 const { components, labels, samples } = catalog;
 
@@ -31,6 +32,7 @@ export function ActionsCatalog() {
       <GoogleSection />
       <OrSeparatorSection />
       <ActionMenuSection />
+      <TimeZoneSection />
     </>
   );
 }
