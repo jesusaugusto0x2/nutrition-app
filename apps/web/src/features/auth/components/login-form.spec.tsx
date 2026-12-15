@@ -11,6 +11,7 @@ import {
 import { createQueryClient } from '@/app/query-client';
 import { createAppRouter } from '@/app/router';
 import { t } from '@/i18n';
+import { freezeClock } from '../testing';
 
 const user = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -320,7 +321,7 @@ describe('LoginForm', () => {
   });
 
   it('blocks the password and counts down while rate limited', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    freezeClock();
     stubApi(() =>
       json(429, apiError(429, 'TOO_MANY_REQUESTS'), { 'Retry-After': '872' }),
     );
@@ -364,7 +365,7 @@ describe('LoginForm', () => {
   });
 
   it('unlocks the form when the wait ends', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    freezeClock();
     stubApi(() =>
       json(429, apiError(429, 'TOO_MANY_REQUESTS'), { 'Retry-After': '30' }),
     );
