@@ -17,6 +17,22 @@ export function calendarDateIn(timeZone: string, instant: Date): string {
 }
 
 /**
+ * The time of day (`HH:MM`, 24 hours) that `instant` shows on a clock in
+ * `timeZone`: a clinic's «now», to pre-fill a consultation's hour.
+ */
+export function timeOfDayIn(timeZone: string, instant: Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((candidate) => candidate.type === type)?.value;
+  return `${part('hour')}:${part('minute')}`;
+}
+
+/**
  * The «not in the future» rule for calendar dates: `date` is not after
  * `today`, the clinic's today. Both are `YYYY-MM-DD`, so the comparison is
  * plain string order.

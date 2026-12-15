@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { idSchema, isoDateSchema } from './common.js';
+import { idSchema, isoDateSchema, timeOfDaySchema } from './common.js';
+import { consultationTypeSchema } from './consultations.js';
 import { patientSchema } from './patients.js';
 
 /** How many recently viewed patients the home screen shows (design §7). */
@@ -20,6 +21,8 @@ const homePatientSchema = patientSchema.pick({
  */
 export const homeTodayConsultationSchema = z.object({
   id: idSchema,
+  time: timeOfDaySchema.nullable(),
+  type: consultationTypeSchema,
   patient: homePatientSchema,
   weightKg: z.number(),
   weightChangeKg: z.number().nullable(),

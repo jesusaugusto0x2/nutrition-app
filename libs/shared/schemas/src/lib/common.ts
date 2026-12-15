@@ -5,6 +5,12 @@ export const idSchema = z.uuid();
 /** Calendar date as `YYYY-MM-DD` (no time, no timezone). */
 export const isoDateSchema = z.iso.date();
 
+/**
+ * Time of day as `HH:MM`, 24 hours, with no seconds and no time zone: a
+ * clinic-local hour somebody wrote down.
+ */
+export const timeOfDaySchema = z.iso.time({ precision: -1 });
+
 /** Instant in time as an ISO 8601 UTC string, e.g. `2026-01-31T12:00:00.000Z`. */
 export const isoDateTimeSchema = z.iso.datetime();
 

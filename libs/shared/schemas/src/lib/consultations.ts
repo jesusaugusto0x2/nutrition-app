@@ -4,6 +4,7 @@ import {
   isoDateSchema,
   notInFutureAnywhereDateSchema,
   optionalTextSchema,
+  timeOfDaySchema,
   timestampsSchema,
 } from './common.js';
 
@@ -12,12 +13,22 @@ export const weightKgSchema = z.number().positive().max(500);
 export const heightMSchema = z.number().min(0.3).max(2.6);
 const centimetersSchema = z.number().positive().max(300);
 
+/**
+ * `first` is the patient's oldest consultation, every other one is a
+ * `follow_up` («Control»). Derived on every read, never stored or sent by a
+ * client: deleting or re-dating a consultation can change which one is first.
+ */
+export const consultationTypeSchema = z.enum(['first', 'follow_up']);
+
 /** Consultation (visit) as returned by the clinic API. */
 export const consultationSchema = z
   .object({
     id: idSchema,
     patientId: idSchema,
     date: isoDateSchema,
+    /** Clinic-local hour; null when it was not recorded. */
+    time: timeOfDaySchema.nullable(),
+    type: consultationTypeSchema,
     weightKg: z.number(),
     heightM: z.number().nullable(),
     armCm: z.number().nullable(),
@@ -30,6 +41,7 @@ export const consultationSchema = z
 
 export const createConsultationSchema = z.object({
   date: notInFutureAnywhereDateSchema,
+  time: timeOfDaySchema.nullable().optional(),
   weightKg: weightKgSchema,
   heightM: heightMSchema.nullable().optional(),
   armCm: centimetersSchema.nullable().optional(),
@@ -42,10 +54,12 @@ export const createConsultationSchema = z.object({
 /**
  * Editing replaces the same editable fields as create with the same
  * validations: weight stays required, so a corrected consultation always
- * keeps at least one measurement.
+ * keeps at least one measurement. An optional field left out is cleared, the
+ * hour included.
  */
 export const updateConsultationSchema = createConsultationSchema;
 
+export type ConsultationType = z.infer<typeof consultationTypeSchema>;
 export type Consultation = z.infer<typeof consultationSchema>;
 export type CreateConsultationInput = z.infer<typeof createConsultationSchema>;
 export type UpdateConsultationInput = z.infer<typeof updateConsultationSchema>;

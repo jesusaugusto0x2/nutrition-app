@@ -1,4 +1,4 @@
-import { calendarDateIn, isNotAfterToday } from './calendar.js';
+import { calendarDateIn, isNotAfterToday, timeOfDayIn } from './calendar.js';
 
 describe('calendarDateIn', () => {
   describe('America/Caracas (UTC−4, no daylight saving)', () => {
@@ -43,6 +43,36 @@ describe('calendarDateIn', () => {
     expect(calendarDateIn('UTC', new Date('2026-01-02T12:00:00Z'))).toBe(
       '2026-01-02',
     );
+  });
+});
+
+describe('timeOfDayIn', () => {
+  it('reads the clock of the zone, not UTC', () => {
+    expect(
+      timeOfDayIn('America/Caracas', new Date('2026-12-11T03:30:00Z')),
+    ).toBe('23:30');
+  });
+
+  it('writes midnight as 00:00 and pads the hour', () => {
+    expect(
+      timeOfDayIn('America/Caracas', new Date('2026-12-11T03:59:59Z')),
+    ).toBe('23:59');
+    expect(
+      timeOfDayIn('America/Caracas', new Date('2026-12-11T04:00:00Z')),
+    ).toBe('00:00');
+    expect(
+      timeOfDayIn('America/Caracas', new Date('2026-12-11T13:05:00Z')),
+    ).toBe('09:05');
+  });
+
+  it('follows daylight saving', () => {
+    // Auckland is UTC+13 in December and UTC+12 in June.
+    expect(
+      timeOfDayIn('Pacific/Auckland', new Date('2026-12-10T20:15:00Z')),
+    ).toBe('09:15');
+    expect(
+      timeOfDayIn('Pacific/Auckland', new Date('2026-06-10T20:15:00Z')),
+    ).toBe('08:15');
   });
 });
 
