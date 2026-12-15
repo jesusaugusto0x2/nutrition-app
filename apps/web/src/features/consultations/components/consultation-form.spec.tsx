@@ -1,8 +1,8 @@
 import type { AuthMe, Consultation, Patient } from '@nutri/schemas';
-import { todayIsoDate } from '@nutri/schemas';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { t } from '@/i18n';
 import { formatDate, formatSignedQuantity } from '@/lib/format';
+import { todayIn } from '@/lib/time-zone';
 import { apiError, json, openApp } from '../../auth/testing';
 
 const staff: AuthMe = {
@@ -16,6 +16,7 @@ const staff: AuthMe = {
     {
       clinicId: '00000000-0000-4000-8000-000000000002',
       clinicName: 'Nutrición Rojas',
+      timeZone: 'America/Caracas',
       role: 'owner',
     },
   ],
@@ -188,6 +189,7 @@ describe('ConsultationForm', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -200,7 +202,7 @@ describe('ConsultationForm', () => {
 
     // Date defaults to today, the previous values are the hints, and saving
     // waits for the weight.
-    expect(dateField()).toHaveValue(formatDate(todayIsoDate()));
+    expect(dateField()).toHaveValue(formatDate(todayIn('America/Caracas')));
     expect(
       screen.getByText(t.consultations.previous('70,5 kg')),
     ).toBeInTheDocument();
@@ -224,7 +226,7 @@ describe('ConsultationForm', () => {
     expect(await screen.findByText(t.consultations.saved)).toBeInTheDocument();
     expect(bodiesOf(fetchMock)).toEqual([
       {
-        date: todayIsoDate(),
+        date: todayIn('America/Caracas'),
         weightKg: 68.5,
         heightM: 1.62,
         armCm: null,
@@ -239,7 +241,7 @@ describe('ConsultationForm', () => {
       .getByRole('heading', { name: t.consultations.listTitle })
       .closest('section') as HTMLElement;
     const items = within(section).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent(formatDate(todayIsoDate()));
+    expect(items[0]).toHaveTextContent(formatDate(todayIn('America/Caracas')));
   });
 
   it('resets the date to today with the shortcut', async () => {
@@ -254,7 +256,29 @@ describe('ConsultationForm', () => {
       screen.getByRole('button', { name: t.consultations.today }),
     );
 
-    expect(dateField()).toHaveValue(formatDate(todayIsoDate()));
+    expect(dateField()).toHaveValue(formatDate(todayIn('America/Caracas')));
+  });
+
+  it("takes today from the clinic's zone and refuses a later date", async () => {
+    // 23:30 on the 10th in Caracas: the 11th is still tomorrow there,
+    // although it is already the date in UTC.
+    vi.useFakeTimers({
+      now: new Date('2026-12-11T03:30:00.000Z'),
+      toFake: ['Date'],
+    });
+    stubConsultationsApi();
+    openApp(`/patients/${patient.id}/nueva-consulta`);
+    await screen.findByRole('heading', {
+      name: t.consultations.newConsultation,
+    });
+    expect(dateField()).toHaveValue('10/12/2026');
+    type(weightField(), '68,5');
+    expect(saveButton()).toBeEnabled();
+
+    type(dateField(), '11/12/2026');
+
+    expect(saveButton()).toBeDisabled();
+    expect(dateField()).toHaveAccessibleDescription(t.consultations.dateFuture);
   });
 
   it('links cancel back to the profile without writing', async () => {

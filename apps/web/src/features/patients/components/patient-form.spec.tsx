@@ -14,6 +14,7 @@ const staff: AuthMe = {
     {
       clinicId: '00000000-0000-4000-8000-000000000002',
       clinicName: 'Nutrición Rojas',
+      timeZone: 'America/Caracas',
       role: 'owner',
     },
   ],
@@ -110,6 +111,7 @@ describe('PatientForm', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -161,6 +163,27 @@ describe('PatientForm', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(t.patients.form.sexRequired)).toBeInTheDocument();
     expect(bodiesOf(fetchMock, '/api/clinic/patients')).toEqual([]);
+  });
+
+  it("judges the future in the clinic's zone", async () => {
+    // 23:30 on the 10th in Caracas: the 11th is tomorrow there, although
+    // it is already the date in UTC.
+    vi.useFakeTimers({
+      now: new Date('2026-12-11T03:30:00.000Z'),
+      toFake: ['Date'],
+    });
+    stubPatientsApi();
+    await openNewPatient();
+
+    fillValidForm();
+    type(birthDateField(), '11/12/2026');
+    fireEvent.click(
+      screen.getByRole('button', { name: t.patients.form.submitCreate }),
+    );
+
+    expect(
+      await screen.findByText(t.patients.form.birthDateFuture),
+    ).toBeInTheDocument();
   });
 
   it('rejects dates that do not exist and dates in the future', async () => {

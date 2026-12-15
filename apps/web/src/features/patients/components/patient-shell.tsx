@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { SuccessNotice } from '@/components/ui/notice';
+import { useClinicToday } from '@/features/auth/use-clinic-today';
 import { t } from '@/i18n';
 import { formatDate } from '@/lib/format';
 import { patientQueryOptions } from '../api';
@@ -33,6 +34,7 @@ export function PatientShell({
   children: ReactNode;
 }) {
   const { data: patient } = useSuspenseQuery(patientQueryOptions(patientId));
+  const today = useClinicToday();
   // Set by a save on its way here; it lives only in this history entry, so
   // later visits do not show it.
   const { state } = useLocation();
@@ -70,7 +72,7 @@ export function PatientShell({
               {patientFullName(patient)}
             </CardTitle>
             <p className="text-muted-foreground text-sm">
-              {t.patients.age(calculateAge(patient.birthDate))} ·{' '}
+              {t.patients.age(calculateAge(patient.birthDate, today))} ·{' '}
               {t.patients.sex[patient.sex]}
             </p>
           </div>

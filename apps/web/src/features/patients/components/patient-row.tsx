@@ -35,6 +35,8 @@ interface PatientRowProps {
    * `today`: today's consultations (needs `time`). `search`: search results.
    */
   variant: RowVariant;
+  /** The clinic's today (`YYYY-MM-DD`), for the age. */
+  today: string;
   /** Consultation time for `today`, e.g. «09:15». */
   time?: string;
   className?: string;
@@ -48,8 +50,11 @@ const containers: Record<RowVariant, string> = {
 };
 
 /** «34 años · Última consulta 02/06/2026». */
-function ageAndLastVisit({ patient, lastConsultation }: PatientSummary) {
-  const age = t.patients.age(calculateAge(patient.birthDate));
+function ageAndLastVisit(
+  { patient, lastConsultation }: PatientSummary,
+  today: string,
+) {
+  const age = t.patients.age(calculateAge(patient.birthDate, today));
   return lastConsultation
     ? `${age} · ${t.patients.lastConsultation(formatDate(lastConsultation.date))}`
     : `${age} · ${t.patients.noConsultations}`;
@@ -80,6 +85,7 @@ function weightAndChange({ lastConsultation, weightChange }: PatientSummary) {
 export function PatientRow({
   summary,
   variant,
+  today,
   time,
   className,
 }: PatientRowProps) {
@@ -112,7 +118,7 @@ export function PatientRow({
         <span className="text-meta text-muted-foreground">
           {variant === 'today'
             ? weightAndChange(summary)
-            : ageAndLastVisit(summary)}
+            : ageAndLastVisit(summary, today)}
         </span>
       </span>
       {variant === 'list' && lastConsultation?.weightKg != null && (
@@ -138,9 +144,12 @@ export function PatientRow({
 /** Spec 22 (`tabla`): the patients list on desktop. */
 export function PatientTable({
   summaries,
+  today,
   className,
 }: {
   summaries: readonly PatientSummary[];
+  /** The clinic's today (`YYYY-MM-DD`), for the ages. */
+  today: string;
   className?: string;
 }) {
   const { columns } = t.patients;
@@ -187,7 +196,9 @@ export function PatientTable({
                     </Link>
                   </span>
                 </th>
-                <td>{t.patients.age(calculateAge(patient.birthDate))}</td>
+                <td>
+                  {t.patients.age(calculateAge(patient.birthDate, today))}
+                </td>
                 <td>
                   {lastConsultation
                     ? formatDate(lastConsultation.date)

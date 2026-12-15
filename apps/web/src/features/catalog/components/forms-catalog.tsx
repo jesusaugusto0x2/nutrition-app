@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIME_ZONE } from '@nutri/schemas';
 import { calculateAge } from '@nutri/utils';
 import { useId, useState } from 'react';
 import { CheckboxField } from '@/components/ui/checkbox';
@@ -12,6 +13,7 @@ import { UnitInput } from '@/components/ui/unit-input';
 import { t } from '@/i18n';
 import { formatQuantityWithUnit } from '@/lib/format';
 import { matchesSearch, parseDateInput, parseHeightInput } from '@/lib/parse';
+import { todayIn } from '@/lib/time-zone';
 import { catalog } from '../samples';
 import { CatalogRow, CatalogSection } from './catalog-section';
 
@@ -225,7 +227,9 @@ function ComputedSection() {
   const iso = parseDateInput(birthDate);
   let age: string | null = null;
   try {
-    age = iso ? t.patients.age(calculateAge(iso)) : null;
+    age = iso
+      ? t.patients.age(calculateAge(iso, todayIn(DEFAULT_CLINIC_TIME_ZONE)))
+      : null;
   } catch {
     // A birth date in the future has no age yet.
   }

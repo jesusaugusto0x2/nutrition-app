@@ -13,13 +13,11 @@ export function ProfileChooser({
   email,
   onSignOut,
   signingOut = false,
-  today,
 }: {
   profiles: readonly PortalProfile[];
   email: string;
   onSignOut: () => void;
   signingOut?: boolean;
-  today?: string;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -33,12 +31,7 @@ export function ProfileChooser({
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {profiles.map((profile) => (
           <li key={profile.patientId}>
-            <ProfileOption
-              profile={profile}
-              to="/portal/inicio"
-              size="lg"
-              today={today}
-            />
+            <ProfileOption profile={profile} to="/portal/inicio" size="lg" />
           </li>
         ))}
       </ul>

@@ -1,8 +1,4 @@
-import {
-  type PortalConsultation,
-  type PortalProfile,
-  todayIsoDate,
-} from '@nutri/schemas';
+import type { PortalConsultation, PortalProfile } from '@nutri/schemas';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -40,13 +36,7 @@ const RECORDS_PER_PAGE = 3;
  * pagination — the staff «Control de medidas» without any edit control.
  * Minors also see their height, as a chart and a column.
  */
-export function ProgressScreen({
-  profile,
-  today = todayIsoDate(),
-}: {
-  profile: PortalProfile;
-  today?: string;
-}) {
+export function ProgressScreen({ profile }: { profile: PortalProfile }) {
   const {
     data: { consultations },
   } = useSuspenseQuery(portalProgressQueryOptions(profile.patientId));
@@ -54,7 +44,7 @@ export function ProgressScreen({
   const [page, setPage] = useState(1);
 
   const guardian = isGuardian(profile);
-  const minor = isMinorProfile(profile, today);
+  const minor = isMinorProfile(profile);
   const charts = portalChartColumns(minor);
   const columns = portalRecordColumns(minor);
   const [weightChart, ...otherCharts] = charts;

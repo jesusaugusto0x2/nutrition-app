@@ -1,6 +1,5 @@
 import type { Consultation } from '@nutri/schemas';
-import { todayIsoDate } from '@nutri/schemas';
-import { diffConsultations } from '@nutri/utils';
+import { diffConsultations, isNotAfterToday } from '@nutri/utils';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { TrashIcon } from 'lucide-react';
 import { type ChangeEvent, useState } from 'react';
@@ -11,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { FormAlert } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
 import { UnitInput } from '@/components/ui/unit-input';
+import { useClinicToday } from '@/features/auth/use-clinic-today';
 import { t } from '@/i18n';
 import {
   formatDate,
@@ -41,7 +41,8 @@ interface ConsultationFormProps {
 }
 
 /**
- * New and edit consultation (spec §9.4): date defaults to today, every
+ * New and edit consultation (spec §9.4): date defaults to the clinic's
+ * today and cannot be after it, every
  * measure shows the previous value and a live diff while typing, and saving
  * stays disabled until at least the weight is filled. Both modes navigate
  * back to the profile with the saved notice. Edit mode also offers
@@ -54,6 +55,7 @@ export function ConsultationForm({
 }: ConsultationFormProps) {
   const editing = consultation !== undefined;
   const navigate = useNavigate();
+  const today = useClinicToday();
   const createConsultation = useCreateConsultation(patientId);
   const updateConsultation = useUpdateConsultation(
     patientId,
@@ -69,7 +71,7 @@ export function ConsultationForm({
   const [draft, setDraft] = useState<ConsultationFormDraft>(() =>
     consultation
       ? consultationFormDraftFrom(consultation)
-      : emptyConsultationFormDraft(),
+      : emptyConsultationFormDraft(today),
   );
 
   const set =
@@ -96,7 +98,9 @@ export function ConsultationForm({
         })
       : null;
 
-  const values = readConsultationFormDraft(draft);
+  const values = readConsultationFormDraft(draft, today);
+  const dateInFuture =
+    measures.date !== null && !isNotAfterToday(measures.date, today);
   const weight = parseDecimalInput(draft.weightKg);
   const weightMissing = weight === null || weight <= 0;
 
@@ -170,7 +174,10 @@ export function ConsultationForm({
     >
       {failure && <FormAlert title={t.common.errorTitle}>{failure}</FormAlert>}
 
-      <FormField label={t.consultations.date}>
+      <FormField
+        label={t.consultations.date}
+        error={dateInFuture ? t.consultations.dateFuture : undefined}
+      >
         {(controlProps) => (
           <div className="flex items-center gap-3">
             <Input
@@ -187,7 +194,7 @@ export function ConsultationForm({
               onClick={() =>
                 setDraft((current) => ({
                   ...current,
-                  date: formatDate(todayIsoDate()),
+                  date: formatDate(today),
                 }))
               }
             >

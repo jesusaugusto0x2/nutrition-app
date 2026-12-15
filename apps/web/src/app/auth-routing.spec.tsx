@@ -16,6 +16,7 @@ const user = {
 const membership = {
   clinicId: '00000000-0000-4000-8000-000000000002',
   clinicName: 'Consultorio',
+  timeZone: 'America/Caracas',
   role: 'owner' as const,
 };
 const patientAccess = {
@@ -49,6 +50,7 @@ const portalMe: PortalMe = {
       birthDate: '1990-05-10',
       relationship: 'self',
       clinicName: 'Consultorio',
+      timeZone: 'America/Caracas',
       invitedByName: 'Laura Rojas',
     },
   ],

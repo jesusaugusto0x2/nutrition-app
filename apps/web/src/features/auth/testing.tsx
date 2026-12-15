@@ -95,3 +95,20 @@ export function openApp(url: string, previous: string[] = []) {
   );
   return { router, history, queryClient };
 }
+
+/**
+ * Makes the browser report `timeZone`. Specs that read it must set it: the
+ * real one is the machine's (CI runners report `UTC` or `Etc/UTC`). Undo it
+ * with `vi.restoreAllMocks()`.
+ */
+export function stubBrowserTimeZone(timeZone: string | undefined) {
+  const { resolvedOptions } = Intl.DateTimeFormat.prototype;
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(
+    function (this: Intl.DateTimeFormat) {
+      return {
+        ...resolvedOptions.call(this),
+        timeZone: timeZone as string,
+      };
+    },
+  );
+}

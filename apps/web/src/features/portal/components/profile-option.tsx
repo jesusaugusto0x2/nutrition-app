@@ -8,15 +8,9 @@ import { ageOfProfile, fullName, isGuardian } from '../profiles';
 import { ClinicBadge } from './clinic-badge';
 
 /** «Tú» or «Representante de Sofía, 9 años». */
-export function relationshipLine(
-  profile: PortalProfile,
-  today?: string,
-): string {
+export function relationshipLine(profile: PortalProfile): string {
   return isGuardian(profile)
-    ? t.portal.account.guardianOf(
-        profile.firstName,
-        ageOfProfile(profile, today),
-      )
+    ? t.portal.account.guardianOf(profile.firstName, ageOfProfile(profile))
     : t.portal.profiles.self;
 }
 
@@ -38,7 +32,6 @@ export function ProfileOption({
   to,
   active = false,
   size = 'md',
-  today,
   onSelect,
 }: {
   profile: PortalProfile;
@@ -47,7 +40,6 @@ export function ProfileOption({
   active?: boolean;
   /** `lg` on the chooser screen. */
   size?: 'md' | 'lg';
-  today?: string;
   onSelect?: () => void;
 }) {
   return (
@@ -71,7 +63,7 @@ export function ProfileOption({
         <span className={cn('font-bold', size === 'lg' && 'text-lg')}>
           {fullName(profile)}
         </span>
-        <span className="text-sm">{relationshipLine(profile, today)}</span>
+        <span className="text-sm">{relationshipLine(profile)}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
           <ClinicBadge
             clinicName={profile.clinicName}

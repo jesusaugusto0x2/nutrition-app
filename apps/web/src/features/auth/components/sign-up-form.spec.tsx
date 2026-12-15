@@ -11,7 +11,7 @@ import {
 import { createQueryClient } from '@/app/query-client';
 import { createAppRouter } from '@/app/router';
 import { t } from '@/i18n';
-import { freezeClock } from '../testing';
+import { freezeClock, stubBrowserTimeZone } from '../testing';
 
 const PASSWORD = 'una frase larga y fácil';
 
@@ -127,6 +127,7 @@ describe('SignUpForm', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -234,7 +235,8 @@ describe('SignUpForm', () => {
     expect(await screen.findByText(t.auth.emailInvalid)).toBeInTheDocument();
   });
 
-  it('posts trimmed names, the normalized email and an untouched password', async () => {
+  it("posts trimmed names, the normalized email, an untouched password and the browser's zone", async () => {
+    stubBrowserTimeZone('America/Bogota');
     const fetchMock = stubApi();
     await openSignUp();
 
@@ -246,7 +248,20 @@ describe('SignUpForm', () => {
         email: 'carmen@example.com',
         password: PASSWORD,
         clinicName: 'Nutrición Rojas',
+        timeZone: 'America/Bogota',
       },
+    ]);
+  });
+
+  it('signs up without a zone when the browser reports an odd one', async () => {
+    stubBrowserTimeZone('Etc/UTC');
+    const fetchMock = stubApi();
+    await openSignUp();
+
+    await signUpAndWait();
+
+    expect(bodiesOf(fetchMock, '/api/auth/sign-up')).toEqual([
+      expect.not.objectContaining({ timeZone: expect.anything() }),
     ]);
   });
 

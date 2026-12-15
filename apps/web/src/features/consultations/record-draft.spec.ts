@@ -1,5 +1,4 @@
 import type { Consultation } from '@nutri/schemas';
-import { todayIsoDate } from '@nutri/schemas';
 import { formatDate } from '@/lib/format';
 import {
   consultationFormDraftFrom,
@@ -9,6 +8,8 @@ import {
   readConsultationFormMeasures,
   readDraft,
 } from './record-draft';
+
+const TODAY = '2026-12-10';
 
 const consultation: Consultation = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -71,8 +72,8 @@ describe('readDraft', () => {
 
 describe('emptyConsultationFormDraft', () => {
   it('starts dated today with everything else blank', () => {
-    const draft = emptyConsultationFormDraft();
-    expect(draft.date).toBe(formatDate(todayIsoDate()));
+    const draft = emptyConsultationFormDraft(TODAY);
+    expect(draft.date).toBe(formatDate(TODAY));
     expect(draft.weightKg).toBe('');
     expect(draft.heightM).toBe('');
     expect(draft.notes).toBe('');
@@ -104,6 +105,7 @@ describe('readConsultationFormDraft', () => {
           ...consultation,
           notes: 'Retuvo líquidos',
         }),
+        TODAY,
       ),
     ).toEqual({
       date: '2026-06-02',
@@ -119,32 +121,49 @@ describe('readConsultationFormDraft', () => {
 
   it('reads a height typed in centimeters and empty notes as null', () => {
     const draft = {
-      ...emptyConsultationFormDraft(),
+      ...emptyConsultationFormDraft(TODAY),
       date: '02/06/2026',
       weightKg: '66,9',
       heightM: '162',
     };
-    const values = readConsultationFormDraft(draft);
+    const values = readConsultationFormDraft(draft, TODAY);
     expect(values?.heightM).toBe(1.62);
     expect(values?.notes).toBeNull();
   });
 
   it('cannot be saved without weight or with an unreadable height', () => {
     const draft = consultationFormDraftFrom(consultation);
-    expect(readConsultationFormDraft({ ...draft, weightKg: '' })).toBeNull();
-    expect(readConsultationFormDraft({ ...draft, heightM: 'alta' })).toBeNull();
+    expect(
+      readConsultationFormDraft({ ...draft, weightKg: '' }, TODAY),
+    ).toBeNull();
+    expect(
+      readConsultationFormDraft({ ...draft, heightM: 'alta' }, TODAY),
+    ).toBeNull();
+  });
+});
+
+describe('readConsultationFormDraft date rule', () => {
+  it("cannot be saved dated after the clinic's today", () => {
+    const draft = consultationFormDraftFrom(consultation);
+
+    expect(
+      readConsultationFormDraft({ ...draft, date: '10/12/2026' }, TODAY),
+    ).not.toBeNull();
+    expect(
+      readConsultationFormDraft({ ...draft, date: '11/12/2026' }, TODAY),
+    ).toBeNull();
   });
 });
 
 describe('readConsultationFormMeasures', () => {
   it('parses each field on its own, without the save rule', () => {
     const draft = {
-      ...emptyConsultationFormDraft(),
+      ...emptyConsultationFormDraft(TODAY),
       weightKg: '68,5',
       waistCm: 'ochenta',
     };
     const measures = readConsultationFormMeasures(draft);
-    expect(measures.date).toBe(todayIsoDate());
+    expect(measures.date).toBe(TODAY);
     expect(measures.weightKg).toBe(68.5);
     expect(measures.waistCm).toBeNull();
     expect(measures.heightM).toBeNull();

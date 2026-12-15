@@ -76,7 +76,7 @@ export function HomeScreen() {
         </Link>
       </div>
 
-      {query && <SearchResults query={query} />}
+      {query && <SearchResults query={query} today={home.date} />}
 
       <div className="grid items-start gap-5 md:grid-cols-2">
         <TodaySection
@@ -85,6 +85,7 @@ export function HomeScreen() {
           count={home.todayCount}
         />
         <RecentSection
+          today={home.date}
           patients={home.recentPatients}
           patientCount={home.patientCount}
         />
@@ -93,7 +94,7 @@ export function HomeScreen() {
   );
 }
 
-function SearchResults({ query }: { query: string }) {
+function SearchResults({ query, today }: { query: string; today: string }) {
   // While the next search is in flight the previous result stays.
   const { data: patients = [], isPending } = useQuery({
     ...patientListQueryOptions(query),
@@ -125,6 +126,7 @@ function SearchResults({ query }: { query: string }) {
           <li key={item.id}>
             <PatientRow
               variant="search"
+              today={today}
               summary={{
                 patient: item,
                 lastConsultation: item.lastConsultation,
@@ -174,6 +176,7 @@ function TodaySection({
               <li key={consultation.id}>
                 <PatientRow
                   variant="today"
+                  today={date}
                   summary={todaySummary(date, consultation)}
                   className={desktopRowClass}
                 />
@@ -190,9 +193,11 @@ function TodaySection({
 }
 
 function RecentSection({
+  today,
   patients,
   patientCount,
 }: {
+  today: string;
   patients: readonly HomeRecentPatient[];
   patientCount: number;
 }) {
@@ -207,6 +212,7 @@ function RecentSection({
             <li key={patient.id}>
               <PatientRow
                 variant="recent"
+                today={today}
                 summary={recentSummary(patient)}
                 className={desktopRowClass}
               />

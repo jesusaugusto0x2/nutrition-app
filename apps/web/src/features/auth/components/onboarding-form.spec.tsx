@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createQueryClient } from '@/app/query-client';
 import { createAppRouter } from '@/app/router';
 import { t } from '@/i18n';
+import { stubBrowserTimeZone } from '../testing';
 
 const user = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -25,6 +26,7 @@ const staff: AuthMe = {
     {
       clinicId: '00000000-0000-4000-8000-000000000002',
       clinicName: 'Nutrición Rojas',
+      timeZone: 'America/Caracas',
       role: 'owner',
     },
   ],
@@ -141,6 +143,7 @@ describe('OnboardingForm', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -176,11 +179,27 @@ describe('OnboardingForm', () => {
     expect(bodiesOf(fetchMock, '/api/auth/onboarding')).toEqual([]);
   });
 
-  it('creates the clinic with the trimmed name and goes home', async () => {
+  it("creates the clinic with the trimmed name and the browser's zone, and goes home", async () => {
+    stubBrowserTimeZone('America/Bogota');
     const fetchMock = stubApi();
     const { router } = await openOnboarding();
 
     submit('  Nutrición Rojas ');
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/inicio');
+    });
+    expect(bodiesOf(fetchMock, '/api/auth/onboarding')).toEqual([
+      '{"clinicName":"Nutrición Rojas","timeZone":"America/Bogota"}',
+    ]);
+  });
+
+  it('still creates the clinic when the browser zone is not an IANA one', async () => {
+    stubBrowserTimeZone('Etc/GMT+4');
+    const fetchMock = stubApi();
+    const { router } = await openOnboarding();
+
+    submit('Nutrición Rojas');
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/inicio');

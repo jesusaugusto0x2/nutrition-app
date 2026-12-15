@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIME_ZONE } from '@nutri/schemas';
 import { calculateBmi } from '@nutri/utils';
 import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -33,6 +34,7 @@ import {
 import { t } from '@/i18n';
 import { formatQuantityChange, formatQuantityWithUnit } from '@/lib/format';
 import { parseDecimalInput } from '@/lib/parse';
+import { todayIn } from '@/lib/time-zone';
 import {
   sampleConsultations,
   sampleMinor,
@@ -102,6 +104,7 @@ function AvatarSection() {
 }
 
 function PatientHeaderSection() {
+  const today = todayIn(DEFAULT_CLINIC_TIME_ZONE);
   const action = (
     <a href="#records-table" className={buttonVariants({ size: 'lg' })}>
       <PlusIcon aria-hidden />
@@ -113,6 +116,7 @@ function PatientHeaderSection() {
     <CatalogSection id="patient-header" title={components.patientHeader}>
       <CatalogRow label={samples.adult} className="block">
         <PatientHeader
+          today={today}
           patient={samplePatient}
           currentBmi={25.5}
           action={action}
@@ -120,19 +124,21 @@ function PatientHeaderSection() {
       </CatalogRow>
       <CatalogRow label={samples.minor} className="block">
         <PatientHeader
+          today={today}
           patient={sampleMinor}
           currentBmi={17.9}
           action={action}
         />
       </CatalogRow>
       <CatalogRow label={samples.compact} className="block">
-        <PatientHeader patient={samplePatient} compact />
+        <PatientHeader today={today} patient={samplePatient} compact />
       </CatalogRow>
     </CatalogSection>
   );
 }
 
 function PatientRowSection() {
+  const today = todayIn(DEFAULT_CLINIC_TIME_ZONE);
   const [first] = sampleSummaries;
 
   return (
@@ -144,6 +150,7 @@ function PatientRowSection() {
         >
           {sampleSummaries.map((summary) => (
             <PatientRow
+              today={today}
               key={summary.patient.id}
               summary={summary}
               variant="list"
@@ -155,13 +162,18 @@ function PatientRowSection() {
             label={samples.rowVariants.recent}
             className="grid items-stretch"
           >
-            <PatientRow summary={first} variant="recent" />
+            <PatientRow today={today} summary={first} variant="recent" />
           </CatalogRow>
           <CatalogRow
             label={samples.rowVariants.today}
             className="grid items-stretch"
           >
-            <PatientRow summary={first} variant="today" time="09:15" />
+            <PatientRow
+              today={today}
+              summary={first}
+              variant="today"
+              time="09:15"
+            />
           </CatalogRow>
           <CatalogRow
             label={samples.rowVariants.search}
@@ -170,6 +182,7 @@ function PatientRowSection() {
             <div className="rounded-card-sm border bg-surface">
               {sampleSummaries.slice(0, 2).map((summary) => (
                 <PatientRow
+                  today={today}
                   key={summary.patient.id}
                   summary={summary}
                   variant="search"
@@ -180,7 +193,7 @@ function PatientRowSection() {
         </div>
       </div>
       <CatalogRow label={samples.rowVariants.table} className="block">
-        <PatientTable summaries={sampleSummaries} />
+        <PatientTable today={today} summaries={sampleSummaries} />
       </CatalogRow>
     </CatalogSection>
   );

@@ -20,6 +20,7 @@ import {
 import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
 import { forgetRememberedProfile } from '@/features/portal/profile-selection';
 import { ApiClientError, apiClient } from '@/lib/api-client';
+import { browserTimeZone } from '@/lib/time-zone';
 import type { LoginSearch } from './redirect';
 
 const LOGIN_PATH = '/login';
@@ -136,11 +137,16 @@ export function useSignOut() {
 
 /**
  * Always 202 with no body: the API answers the same whether or not the email
- * already has an account, and never signs the user in.
+ * already has an account, and never signs the user in. The new clinic starts
+ * in the browser's time zone.
  */
 export function useSignUp() {
   return useMutation({
-    mutationFn: (body: SignUp) => apiClient.postEmpty('/auth/sign-up', body),
+    mutationFn: (body: Omit<SignUp, 'timeZone'>) =>
+      apiClient.postEmpty('/auth/sign-up', {
+        ...body,
+        timeZone: browserTimeZone(),
+      }),
   });
 }
 
@@ -199,14 +205,17 @@ export function useResetPassword() {
 
 /**
  * Creates the first clinic of a signed-in user who has none (a new Google
- * account). 204 with no body; `me` is removed so the next read sees the new
- * membership.
+ * account), in the browser's time zone. 204 with no body; `me` is removed so
+ * the next read sees the new membership.
  */
 export function useOnboarding() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Onboarding) =>
-      apiClient.postEmpty('/auth/onboarding', body),
+    mutationFn: (body: Omit<Onboarding, 'timeZone'>) =>
+      apiClient.postEmpty('/auth/onboarding', {
+        ...body,
+        timeZone: browserTimeZone(),
+      }),
     onSettled: () => queryClient.removeQueries({ queryKey: authKeys.me }),
   });
 }
