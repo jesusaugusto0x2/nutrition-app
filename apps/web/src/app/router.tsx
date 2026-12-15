@@ -32,6 +32,6 @@ declare module '@tanstack/react-router' {
 
   interface HistoryState {
     /** Flash notice a save leaves for the profile, shown once on arrival. */
-    notice?: 'patient-created' | 'consultation-saved';
+    notice?: 'patient-created' | 'consultation-saved' | 'consultation-deleted';
   }
 }

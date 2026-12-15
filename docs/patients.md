@@ -461,6 +461,41 @@ confirmation.
 - Repository methods accept an optional `tx` like the other repositories,
   for the day a write spans modules.
 
+### Deleting a consultation from the web (#129)
+
+**Status: implemented.** The edit form
+(`/patients/$patientId/consultas/$consultationId/editar`) ends with
+«Eliminar consulta», a `danger` button below a divider, apart from «Guardar
+consulta» so it is never hit by mistake. The new-consultation form has no
+such button.
+
+- **Confirmation names the date** through `ConfirmDialog`: «¿Eliminar la
+  consulta del 02/06/2026?», with what changes («Dejará de aparecer en la
+  ficha, en Control de medidas y en Inicio, y la evolución del peso se
+  calculará sin ella»). Cancel closes the dialog and sends nothing.
+- **No «Deshacer».** The API soft-deletes (#76) but has no restore
+  endpoint, so an `UndoNotice` would promise something the app cannot do.
+  As with notes (#84), the copy says the consultation stops appearing
+  rather than claiming it is gone forever. If a restore endpoint ever
+  ships, the undo can follow it.
+- **One invalidation for every write.** `invalidateConsultationViews`
+  (`features/consultations/api.ts`) invalidates `patientKeys.all` (list
+  trend, profile, Resumen, Control de medidas: the consultation keys nest
+  under it), `homeKeys.all` (Inicio's «Consultas de hoy») and
+  `portalKeys.all` (the same account may also use the portal as a
+  guardian). Create and edit now use it too; before #129 they left Inicio
+  stale until its 30 s `staleTime` ran out.
+- **Navigate after the refetch.** The mutation resolves once the active
+  queries refetched, then the form navigates to the profile with the
+  `consultation-deleted` flash notice («Consulta eliminada»), so the
+  profile never shows the deleted record for a moment. Meanwhile the edit
+  route keeps the consultation it opened with (a `useState` snapshot, keyed
+  by `consultationId`): the refetched list no longer has it, and the form
+  must keep rendering until the navigation.
+- **A failed delete** closes the dialog and shows a `FormAlert` right above
+  the button («No pudimos eliminar la consulta. Inténtalo de nuevo.»); the
+  form and its unsaved edits stay.
+
 ## Navigation
 
 ### Coming soon screen (#89)
