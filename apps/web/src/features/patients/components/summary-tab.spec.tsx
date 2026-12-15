@@ -48,6 +48,8 @@ function makeConsultation(
     id,
     patientId: patient.id,
     date,
+    time: null,
+    type: 'follow_up',
     weightKg,
     heightM,
     armCm: null,

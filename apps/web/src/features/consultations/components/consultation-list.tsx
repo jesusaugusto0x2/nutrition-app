@@ -8,6 +8,7 @@ import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -19,6 +20,7 @@ import {
   formatMeasurement,
 } from '@/lib/format';
 import { consultationsQueryOptions } from '../api';
+import { timeAndType } from '../consultation-label';
 
 export function ConsultationList({ patientId }: { patientId: string }) {
   const { data: consultations } = useSuspenseQuery(
@@ -84,6 +86,7 @@ function ConsultationCard({
     <Card>
       <CardHeader>
         <CardTitle>{formatDate(consultation.date)}</CardTitle>
+        <CardDescription>{timeAndType(consultation)}</CardDescription>
         <CardAction>
           <Link
             to="/patients/$patientId/consultas/$consultationId/editar"

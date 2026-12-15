@@ -45,6 +45,8 @@ function consultation(
     id: `00000000-0000-4000-8000-00000000010${index}`,
     patientId: patient.id,
     date,
+    time: null,
+    type: 'follow_up',
     weightKg: 70,
     heightM: 1.62,
     armCm: null,

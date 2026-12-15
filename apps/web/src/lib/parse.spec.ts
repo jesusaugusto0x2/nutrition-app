@@ -4,6 +4,7 @@ import {
   parseDateInput,
   parseDecimalInput,
   parseHeightInput,
+  parseTimeInput,
 } from './parse';
 
 describe('parseDecimalInput', () => {
@@ -55,6 +56,27 @@ describe('parseDateInput', () => {
     expect(parseDateInput('2026-10-04')).toBeNull();
     expect(parseDateInput('')).toBeNull();
   });
+});
+
+describe('parseTimeInput', () => {
+  it.each([
+    ['09:15', '09:15'],
+    ['9:15', '09:15'],
+    ['9.15', '09:15'],
+    ['0915', '09:15'],
+    ['915', '09:15'],
+    [' 23:59 ', '23:59'],
+    ['00:00', '00:00'],
+  ])('reads «%s» as %s', (text, time) => {
+    expect(parseTimeInput(text)).toBe(time);
+  });
+
+  it.each(['', '9', '15', '24:00', '09:60', '9:5', '09:15:00', '9 am'])(
+    'returns null for «%s»',
+    (text) => {
+      expect(parseTimeInput(text)).toBeNull();
+    },
+  );
 });
 
 describe('matchesSearch', () => {

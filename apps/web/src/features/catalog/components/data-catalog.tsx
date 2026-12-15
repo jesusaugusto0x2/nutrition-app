@@ -173,6 +173,14 @@ function PatientRowSection() {
               summary={first}
               variant="today"
               time="09:15"
+              kind={t.consultations.types.follow_up}
+            />
+            <PatientRow
+              today={today}
+              summary={first}
+              variant="today"
+              time={null}
+              kind={t.consultations.types.first}
             />
           </CatalogRow>
           <CatalogRow

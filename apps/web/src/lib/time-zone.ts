@@ -1,5 +1,5 @@
 import { timeZoneSchema } from '@nutri/schemas';
-import { calendarDateIn } from '@nutri/utils';
+import { calendarDateIn, timeOfDayIn } from '@nutri/utils';
 
 /**
  * Today's calendar date (`YYYY-MM-DD`) in `timeZone`, a clinic's zone: the
@@ -9,6 +9,23 @@ import { calendarDateIn } from '@nutri/utils';
  */
 export function todayIn(timeZone: string, now = new Date()): string {
   return calendarDateIn(timeZone, now);
+}
+
+/** A clinic's date and hour at one instant, both in its zone. */
+export interface ClinicMoment {
+  date: string;
+  time: string;
+}
+
+/**
+ * «Now» in `timeZone`, a clinic's zone. Both parts come from the same
+ * instant, so they agree even across midnight.
+ */
+export function momentIn(timeZone: string, now = new Date()): ClinicMoment {
+  return {
+    date: calendarDateIn(timeZone, now),
+    time: timeOfDayIn(timeZone, now),
+  };
 }
 
 /**

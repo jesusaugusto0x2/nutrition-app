@@ -3,6 +3,7 @@ import {
   formatChange,
   formatCountdown,
   formatDate,
+  formatTime,
   formatDateOrToday,
   formatDecimal,
   formatMeasurement,
@@ -43,6 +44,17 @@ describe('formatDateOrToday', () => {
   it('shows the plain date for any other day', () => {
     const yesterday = new Date(2026, 11, 4, 23, 59);
     expect(formatDateOrToday(yesterday.toISOString(), now)).toBe('04/12/2026');
+  });
+});
+
+describe('formatTime', () => {
+  it('shows a 24-hour time of day as written, without any zone shift', () => {
+    expect(formatTime('09:15')).toBe('09:15');
+    expect(formatTime('23:59')).toBe('23:59');
+  });
+
+  it('rejects anything else', () => {
+    expect(() => formatTime('09:15:00')).toThrow(RangeError);
   });
 });
 

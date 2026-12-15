@@ -17,7 +17,7 @@ import {
   type PatientSummary,
 } from '@/features/patients/components/patient-row';
 import { t } from '@/i18n';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatTime } from '@/lib/format';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
 import { homeQueryOptions } from '../api';
@@ -157,6 +157,8 @@ function TodaySection({
   consultations: readonly HomeTodayConsultation[];
   count: number;
 }) {
+  // No hour column when nothing in the list has one.
+  const showTimes = consultations.some(({ time }) => time !== null);
   return (
     <section aria-labelledby="home-today" className={sectionClass}>
       <div className="flex items-baseline justify-between gap-3">
@@ -178,6 +180,8 @@ function TodaySection({
                   variant="today"
                   today={date}
                   summary={todaySummary(date, consultation)}
+                  time={showTimes ? hourOf(consultation) : undefined}
+                  kind={t.consultations.types[consultation.type]}
                   className={desktopRowClass}
                 />
               </li>
@@ -227,6 +231,10 @@ function RecentSection({
       </p>
     </section>
   );
+}
+
+function hourOf({ time }: HomeTodayConsultation): string | null {
+  return time === null ? null : formatTime(time);
 }
 
 function todaySummary(

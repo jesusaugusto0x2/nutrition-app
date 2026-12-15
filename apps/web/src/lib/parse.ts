@@ -47,6 +47,23 @@ export function parseDateInput(text: string): string | null {
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 
+/**
+ * `hh:mm` (24 hours) to a time of day `HH:MM`. The colon is optional, since
+ * the numeric keypad of a phone has none: `9:15`, `0915` and `915` are all
+ * 09:15.
+ */
+export function parseTimeInput(text: string): string | null {
+  const match = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim());
+  if (!match) {
+    return null;
+  }
+  const [, hour, minute] = match;
+  if (Number(hour) > 23 || Number(minute) > 59) {
+    return null;
+  }
+  return `${hour.padStart(2, '0')}:${minute}`;
+}
+
 /** Lowercase without accents or surrounding spaces, for searching. */
 export function normalizeForSearch(text: string): string {
   return text

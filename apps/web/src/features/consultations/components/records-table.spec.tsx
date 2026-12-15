@@ -15,6 +15,8 @@ function consultation(
     id,
     patientId: '00000000-0000-4000-8000-000000000099',
     date,
+    time: null,
+    type: 'follow_up',
     weightKg: 70,
     heightM: null,
     armCm: 30,

@@ -1,20 +1,25 @@
 import type { Consultation } from '@nutri/schemas';
 import { formatDate } from '@/lib/format';
 import {
+  comesAfter,
   consultationFormDraftFrom,
   draftFrom,
   emptyConsultationFormDraft,
+  isTimeUnreadable,
   readConsultationFormDraft,
   readConsultationFormMeasures,
   readDraft,
 } from './record-draft';
 
 const TODAY = '2026-12-10';
+const NOW = { date: TODAY, time: '09:15' };
 
 const consultation: Consultation = {
   id: '00000000-0000-4000-8000-000000000001',
   patientId: '00000000-0000-4000-8000-000000000002',
   date: '2026-06-02',
+  time: '10:30',
+  type: 'follow_up',
   weightKg: 66.9,
   heightM: 1.62,
   armCm: 29,
@@ -71,9 +76,10 @@ describe('readDraft', () => {
 });
 
 describe('emptyConsultationFormDraft', () => {
-  it('starts dated today with everything else blank', () => {
-    const draft = emptyConsultationFormDraft(TODAY);
+  it('starts at the given date and hour with everything else blank', () => {
+    const draft = emptyConsultationFormDraft(NOW);
     expect(draft.date).toBe(formatDate(TODAY));
+    expect(draft.time).toBe('09:15');
     expect(draft.weightKg).toBe('');
     expect(draft.heightM).toBe('');
     expect(draft.notes).toBe('');
@@ -81,11 +87,12 @@ describe('emptyConsultationFormDraft', () => {
 });
 
 describe('consultationFormDraftFrom', () => {
-  it('adds height and notes to the record draft', () => {
+  it('adds the hour, height and notes to the record draft', () => {
     expect(
       consultationFormDraftFrom({ ...consultation, notes: 'Retuvo líquidos' }),
     ).toEqual({
       date: '02/06/2026',
+      time: '10:30',
       weightKg: '66,9',
       heightM: '1,62',
       armCm: '29',
@@ -94,6 +101,12 @@ describe('consultationFormDraftFrom', () => {
       hipCm: '100',
       notes: 'Retuvo líquidos',
     });
+  });
+
+  it('leaves the hour empty for a consultation without one', () => {
+    expect(
+      consultationFormDraftFrom({ ...consultation, time: null }).time,
+    ).toBe('');
   });
 });
 
@@ -109,6 +122,7 @@ describe('readConsultationFormDraft', () => {
       ),
     ).toEqual({
       date: '2026-06-02',
+      time: '10:30',
       weightKg: 66.9,
       heightM: 1.62,
       armCm: 29,
@@ -121,7 +135,7 @@ describe('readConsultationFormDraft', () => {
 
   it('reads a height typed in centimeters and empty notes as null', () => {
     const draft = {
-      ...emptyConsultationFormDraft(TODAY),
+      ...emptyConsultationFormDraft(NOW),
       date: '02/06/2026',
       weightKg: '66,9',
       heightM: '162',
@@ -142,6 +156,48 @@ describe('readConsultationFormDraft', () => {
   });
 });
 
+describe('readConsultationFormDraft hour', () => {
+  const draft = consultationFormDraftFrom(consultation);
+
+  it('reads an empty hour as none', () => {
+    expect(
+      readConsultationFormDraft({ ...draft, time: ' ' }, TODAY),
+    ).toMatchObject({ time: null });
+  });
+
+  it('cannot be saved with an unreadable hour', () => {
+    expect(isTimeUnreadable('25:00')).toBe(true);
+    expect(
+      readConsultationFormDraft({ ...draft, time: '25:00' }, TODAY),
+    ).toBeNull();
+  });
+});
+
+describe('comesAfter', () => {
+  const at = (date: string, time: string | null) => ({ date, time });
+
+  it('compares the date, then the hour', () => {
+    expect(comesAfter(at('2026-12-10', null), at('2026-12-09', '23:59'))).toBe(
+      true,
+    );
+    expect(
+      comesAfter(at('2026-12-10', '09:15'), at('2026-12-10', '15:00')),
+    ).toBe(false);
+  });
+
+  it('counts no hour as the end of the day', () => {
+    expect(comesAfter(at('2026-12-10', null), at('2026-12-10', '15:00'))).toBe(
+      true,
+    );
+    expect(comesAfter(at('2026-12-10', '15:00'), at('2026-12-10', null))).toBe(
+      false,
+    );
+    expect(comesAfter(at('2026-12-10', null), at('2026-12-10', null))).toBe(
+      true,
+    );
+  });
+});
+
 describe('readConsultationFormDraft date rule', () => {
   it("cannot be saved dated after the clinic's today", () => {
     const draft = consultationFormDraftFrom(consultation);
@@ -158,7 +214,7 @@ describe('readConsultationFormDraft date rule', () => {
 describe('readConsultationFormMeasures', () => {
   it('parses each field on its own, without the save rule', () => {
     const draft = {
-      ...emptyConsultationFormDraft(TODAY),
+      ...emptyConsultationFormDraft(NOW),
       weightKg: '68,5',
       waistCm: 'ochenta',
     };

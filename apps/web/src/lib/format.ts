@@ -28,6 +28,17 @@ export function formatDateOrToday(value: string, now = new Date()): string {
     : date;
 }
 
+/**
+ * Time of day `HH:MM`, 24 hours, as the API sends it (clinic-local, so never
+ * shifted by the device's zone).
+ */
+export function formatTime(value: string): string {
+  if (!/^\d{2}:\d{2}$/.test(value)) {
+    throw new RangeError(`Invalid time: ${value}`);
+  }
+  return value;
+}
+
 /** Short date for chart axes: `dd/mm`. */
 export function formatShortDate(value: string): string {
   const [day, month] = dateParts(value);
