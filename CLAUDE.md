@@ -197,6 +197,11 @@ Tooling notes:
 - Never edit a migration that has been applied; generate a new one.
 - Metric units only (kg, m, cm). Timestamps are `timestamptz` in UTC;
   calendar dates are `date` (`YYYY-MM-DD`).
+- «Today» is the date in the clinic's time zone (`clinics.time_zone`), never
+  in UTC or the device's: `@ClinicTimeZone()` + `clinicToday` in the API,
+  `useClinicToday()` in the web. A «not in the future» date needs the shared
+  schema's bound and the service's exact check (docs/architecture.md, "Time
+  zones and calendar dates").
 - Every table has uuid `id`, `created_at` and `updated_at`.
 - Emails are normalized with `normalizeEmail` / `emailSchema` from
   `@nutri/schemas` before every write and lookup; a CHECK constraint rejects

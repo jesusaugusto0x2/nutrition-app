@@ -377,7 +377,7 @@ versions: the design calls it «formulario editable». #88 builds the form.
   never confused with a missing or foreign patient (404).
 - **`PUT` replaces the whole history.** A field left out is cleared, like
   the form that always sends every field. Fields: `historyDate` (required,
-  not in the future, not before the birth date), initial `weightKg` and
+  not after the clinic's today, not before the birth date), initial `weightKg` and
   `heightM` (optional, same limits as a consultation), `guide` («Guía»),
   `clinicalDiagnosis`, `nutritionalDiagnosis`, `antecedents`,
   `otherPathologies` (up to 30, trimmed, unique ignoring case) and
@@ -537,7 +537,8 @@ confirmation.
 
 - **Editing replaces the editable fields with the same validations as
   create** (`updateConsultationSchema` in `@nutri/schemas`, an alias of
-  `createConsultationSchema`): date not in the future, weight required and
+  `createConsultationSchema`): date not after the clinic's today (#131; the
+  form says so under the field and keeps saving disabled), weight required and
   within bounds, optional measurements, notes up to 2000 characters. Weight
   staying required keeps «at least one measurement» structural — a
   corrected consultation can never end up with no measurement. Rejected: a
@@ -622,25 +623,11 @@ themselves are not built.
 /api/clinic/patients/:patientId/views` (204) records that a profile was
 opened. The screen itself is #86.
 
-- **«Today» is the calendar date in `America/Caracas`**
-  (`CLINIC_TIME_ZONE` in `apps/api/src/common/clock/clinic-date.ts`),
-  computed with `Intl` from the injected clock. `consultations.date` is a
-  calendar date with no time, so «today» has to be a date in some zone, and
-  UTC is wrong for four hours every evening: at 21:00 in Caracas it is
-  already the next day in UTC, and the evening's consultations would
-  vanish from the list. Clinics have no time zone column yet and every
-  clinic is in Venezuela (UTC−4 all year, no daylight saving). When a
-  clinic in another zone arrives, the zone becomes a column on `clinics`
-  and this constant its default. The response carries `date`, so the
-  screen shows the same day the server used instead of computing its own.
-  Rejected: letting the browser send its date. It is simpler today but
-  puts a business rule in every client, and a misconfigured device clock
-  would show the wrong day's list.
-- **Known gap:** the «not in the future» rule on consultation dates
-  (`notInFutureDateSchema`) still compares with the UTC date, so between
-  20:00 and 24:00 in Caracas a consultation dated «tomorrow» passes. It is
-  out of this ticket's scope; align it with `CLINIC_TIME_ZONE` when the
-  shared schemas get a time zone notion.
+- **«Today» is the calendar date in the clinic's time zone** (#131), so the
+  list changes day at the clinic's midnight, not at UTC's. The response
+  carries `date`, and the screen shows the same day the server used instead
+  of computing its own. Reasons and rules:
+  [Time zones and calendar dates](architecture.md#time-zones-and-calendar-dates).
 - **Recently viewed = `patients.last_viewed_at`** (decided 2026-11-20; an
   events/audit table is a later expansion, explicitly out of scope). The
   list is the latest `RECENT_PATIENTS_LIMIT` (4, the design's count)

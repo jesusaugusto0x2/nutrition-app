@@ -254,10 +254,10 @@ token or an email.
 response is serialized with an allowlist schema from
 `libs/shared/schemas/src/lib/portal.ts`.
 
-| Route                                          | Returns                                                                                                           |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GET /api/portal/me`                           | `{ profiles }`: one per active grant, oldest first — patient id, names, birth date, relationship, clinic, inviter |
-| `GET /api/portal/patients/:patientId/progress` | `{ patientId, consultations }`: date, weight, height, arm, waist, leg, hip — newest first                         |
+| Route                                          | Returns                                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/portal/me`                           | `{ profiles }`: one per active grant, oldest first — patient id, names, birth date, relationship, clinic and its time zone, inviter |
+| `GET /api/portal/patients/:patientId/progress` | `{ patientId, consultations }`: date, weight, height, arm, waist, leg, hip — newest first                                           |
 
 - **Clinical data comes through `ConsultationsService.listByPatient`**, called
   with the clinic of the grant. The portal never reads clinical tables with a

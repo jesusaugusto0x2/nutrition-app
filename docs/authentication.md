@@ -169,10 +169,13 @@ the hash.
 
 ## Sign-up (#16)
 
-- `POST /api/auth/sign-up` `{ name, email, password, clinicName }`
+- `POST /api/auth/sign-up` `{ name, email, password, clinicName, timeZone? }`
   (`signUpSchema`, password checked with `passwordSchema`) → **always 202 with
   an empty body**, like forgot password. The web app already knows what to
   show ("check your email"), so the API sends no text.
+- `timeZone` is the browser's zone, the new clinic's initial one (#131). A zone
+  that is not accepted is ignored, never an error
+  ([architecture.md](architecture.md#time-zones-and-calendar-dates)).
 - **The work runs after the response is sent** (`SignUpService.requestSignUp`
   does not await it), so response time does not reveal whether the email has
   an account, and a failure cannot change the response. The cost is that a
@@ -446,7 +449,8 @@ Operator steps; one project is enough for development and production:
 
 ## First clinic of a Google user (#19)
 
-- `POST /api/auth/onboarding` `{ clinicName }` (`onboardingSchema`) → 204, for a
+- `POST /api/auth/onboarding` `{ clinicName, timeZone? }` (`onboardingSchema`;
+  `timeZone` as in sign-up) → 204, for a
   signed-in user with neither a membership nor portal access. Anyone else gets
   409 `CONFLICT`. The web app reads `me` again afterwards.
 - It uses `ClinicsService.createWithOwner`, as sign-up does. The user's row is
