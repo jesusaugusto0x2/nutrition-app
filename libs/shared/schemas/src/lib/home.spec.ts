@@ -15,6 +15,8 @@ describe('homeSchema', () => {
       todayConsultations: [
         {
           id: '00000000-0000-4000-8000-000000000002',
+          time: '09:15',
+          type: 'first',
           patient: {
             ...patient,
             clinicId: 'x',

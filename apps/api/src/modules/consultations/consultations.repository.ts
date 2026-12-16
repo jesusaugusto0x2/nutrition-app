@@ -3,16 +3,22 @@ import type {
   CreateConsultationInput,
   UpdateConsultationInput,
 } from '@nutri/schemas';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client';
+import { consultationOrder } from '../../database/consultation-order';
 import { DATABASE } from '../../database/database.tokens';
 import { consultations, patients } from '../../database/schema';
 import type { Transaction } from '../../database/transaction-runner';
 
-export type ConsultationRow = typeof consultations.$inferSelect;
+export type ConsultationRow = typeof consultations.$inferSelect & {
+  /** Whether it is the patient's oldest non-deleted consultation. */
+  isFirst: boolean;
+};
 
 export type DayConsultationRow = {
   id: string;
+  time: string | null;
+  isFirst: boolean;
   weightKg: number;
   previousWeightKg: number | null;
   patient: Pick<
@@ -29,13 +35,13 @@ export type DayConsultationRow = {
 export class ConsultationsRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  /** Most recent first. */
+  /** Most recent first (`consultationOrder`). */
   findByPatient(
     clinicId: string,
     patientId: string,
   ): Promise<ConsultationRow[]> {
     return this.db
-      .select()
+      .select(withIsFirst())
       .from(consultations)
       .where(
         and(
@@ -44,35 +50,36 @@ export class ConsultationsRepository {
           isNull(consultations.deletedAt),
         ),
       )
-      .orderBy(desc(consultations.date), desc(consultations.createdAt));
+      .orderBy(sql`${consultationOrder('consultations')} desc`);
   }
 
   /**
-   * The clinic's consultations on one calendar date, in the order they were
-   * registered, each with the weight of the same patient's previous
-   * consultation. Consultations of deleted or archived patients do not
+   * The clinic's consultations on one calendar date by hour, then those
+   * without one in the order they were registered, each with the weight of
+   * the same patient's previous consultation. Consultations of deleted or archived patients do not
    * count.
    */
   async findOnDate(
     clinicId: string,
     date: string,
   ): Promise<DayConsultationRow[]> {
-    // "Previous" is the latest earlier consultation by (date, created_at),
-    // the same order as the patient's list. The correlation names the table
-    // on purpose: drizzle renders an interpolated column unqualified, which
-    // the subquery would resolve against its own alias.
+    // The correlation names the table on purpose: drizzle renders an
+    // interpolated column unqualified, which the subquery would resolve
+    // against its own alias.
     const previousWeightKg = sql<number | null>`(
       select p.weight_kg::float8 from ${consultations} p
       where p.patient_id = consultations.patient_id
         and p.clinic_id = consultations.clinic_id
         and p.deleted_at is null
-        and (p.date, p.created_at) < (consultations.date, consultations.created_at)
-      order by p.date desc, p.created_at desc
+        and ${consultationOrder('p')} < ${consultationOrder('consultations')}
+      order by ${consultationOrder('p')} desc
       limit 1
     )`;
     return this.db
       .select({
         id: consultations.id,
+        time: consultations.time,
+        isFirst: isFirst(),
         weightKg: consultations.weightKg,
         previousWeightKg,
         patient: {
@@ -100,7 +107,7 @@ export class ConsultationsRepository {
           isNull(patients.archivedAt),
         ),
       )
-      .orderBy(asc(consultations.createdAt));
+      .orderBy(sql`${consultationOrder('consultations')} asc`);
   }
 
   async create(
@@ -111,13 +118,13 @@ export class ConsultationsRepository {
     const [row] = await this.db
       .insert(consultations)
       .values({ ...input, clinicId, patientId })
-      .returning();
+      .returning(withIsFirst());
     return row;
   }
 
   /**
    * Edits a consultation, replacing every editable field: an optional
-   * measurement the update omits is cleared, not kept. Returns undefined
+   * field the update omits (the hour included) is cleared, not kept. Returns undefined
    * when it does not exist, is soft-deleted or belongs to another clinic,
    * so ids cannot be probed.
    */
@@ -132,6 +139,7 @@ export class ConsultationsRepository {
       .update(consultations)
       .set({
         date: input.date,
+        time: input.time ?? null,
         weightKg: input.weightKg,
         heightM: input.heightM ?? null,
         armCm: input.armCm ?? null,
@@ -141,7 +149,7 @@ export class ConsultationsRepository {
         notes: input.notes ?? null,
       })
       .where(activeConsultation(clinicId, patientId, consultationId))
-      .returning();
+      .returning(withIsFirst());
     return row;
   }
 
@@ -160,9 +168,29 @@ export class ConsultationsRepository {
       .update(consultations)
       .set({ deletedAt })
       .where(activeConsultation(clinicId, patientId, consultationId))
-      .returning();
+      .returning(withIsFirst());
     return row;
   }
+}
+
+/**
+ * Whether no earlier non-deleted consultation of the same patient exists.
+ * Also right in the `RETURNING` of an insert or update: the subquery sees the
+ * other rows as they were, and the row itself is left out by id.
+ */
+function isFirst() {
+  return sql<boolean>`not exists (
+    select 1 from ${consultations} p
+    where p.patient_id = consultations.patient_id
+      and p.clinic_id = consultations.clinic_id
+      and p.id <> consultations.id
+      and p.deleted_at is null
+      and ${consultationOrder('p')} < ${consultationOrder('consultations')}
+  )`;
+}
+
+function withIsFirst() {
+  return { ...getTableColumns(consultations), isFirst: isFirst() };
 }
 
 function activeConsultation(

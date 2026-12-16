@@ -16,6 +16,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { Database } from '../../database/client';
+import { consultationOrder } from '../../database/consultation-order';
 import { DATABASE } from '../../database/database.tokens';
 import { consultations, patients } from '../../database/schema';
 
@@ -66,7 +67,7 @@ export class PatientsRepository {
       select c.weight_kg::float8 from ${consultations} c
       where c.patient_id = patients.id and c.clinic_id = patients.clinic_id
         and c.deleted_at is null
-      order by c.date desc, c.created_at desc
+      order by ${consultationOrder('c')} desc
       limit 1 offset ${offset}
     )`;
     const enriched = this.db
@@ -253,7 +254,7 @@ function latestConsultationDate() {
   return sql<string | null>`(select c.date::text from ${consultations} c
     where c.patient_id = patients.id and c.clinic_id = patients.clinic_id
       and c.deleted_at is null
-    order by c.date desc, c.created_at desc limit 1)`;
+    order by ${consultationOrder('c')} desc limit 1)`;
 }
 
 function activeInClinic(clinicId: string) {

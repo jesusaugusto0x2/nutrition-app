@@ -34,6 +34,41 @@ describe('createConsultationSchema', () => {
         .success,
     ).toBe(false);
   });
+
+  it.each(['00:00', '09:15', '23:59', null, undefined])(
+    'accepts the hour %s',
+    (time) => {
+      const result = createConsultationSchema.parse({
+        date: '2026-01-15',
+        weightKg: 70,
+        time,
+      });
+      expect(result.time).toBe(time);
+    },
+  );
+
+  it.each(['9:15', '24:00', '09:60', '09:15:00', '09:15Z', ''])(
+    'rejects the hour «%s»',
+    (time) => {
+      expect(
+        createConsultationSchema.safeParse({
+          date: '2026-01-15',
+          weightKg: 70,
+          time,
+        }).success,
+      ).toBe(false);
+    },
+  );
+
+  it('drops a type sent by a client: it is derived', () => {
+    expect(
+      createConsultationSchema.parse({
+        date: '2026-01-15',
+        weightKg: 70,
+        type: 'first',
+      }),
+    ).not.toHaveProperty('type');
+  });
 });
 
 describe('updateConsultationSchema', () => {

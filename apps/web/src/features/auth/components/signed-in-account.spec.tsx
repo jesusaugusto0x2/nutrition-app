@@ -202,6 +202,59 @@ describe('signed-in account', () => {
     expect(queryClient.getQueryData(authKeys.me)).toEqual(staff);
   });
 
+  describe('«Consultorio»', () => {
+    const clinic = {
+      name: new RegExp(t.account.clinicHint('Nutrición Rojas')),
+    };
+
+    it('opens the clinic settings from the sidebar', async () => {
+      const { router } = renderApp('/patients', { me: staff });
+      const { sidebar } = await navigations();
+
+      await click(within(sidebar).findByRole('link', clinic));
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/consultorio');
+      });
+      expect(
+        await screen.findByRole('heading', { name: t.clinicSettings.title }),
+      ).toBeInTheDocument();
+      expect(within(sidebar).getByRole('link', clinic)).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
+
+    it('opens them from the «Cuenta» menu, which closes and stays marked', async () => {
+      const { router } = renderApp('/patients', { me: staff });
+      const { bottomNav } = await navigations();
+      const trigger = await within(bottomNav).findByRole('button', {
+        name: t.account.menu,
+      });
+      expect(trigger).not.toHaveAttribute('aria-current');
+
+      await click(trigger);
+      const menu = await screen.findByRole('dialog', { name: t.account.menu });
+      await click(within(menu).getByRole('link', clinic));
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/consultorio');
+      });
+      await waitFor(() => expect(menu).not.toBeInTheDocument());
+      expect(trigger).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('is not offered inside the portal', async () => {
+      renderApp('/portal', {
+        me: { ...staff, patientAccess: portalUser.patientAccess },
+      });
+      const { sidebar } = await navigations();
+      await within(sidebar).findByText(user.email);
+
+      expect(screen.queryByRole('link', clinic)).toBeNull();
+    });
+  });
+
   describe('«Mi portal»', () => {
     const staffAndPatient: AuthMe = {
       ...staff,

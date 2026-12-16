@@ -53,12 +53,16 @@ const home: Home = {
   todayConsultations: [
     {
       id: '00000000-0000-4000-8000-000000000201',
+      time: '09:15',
+      type: 'follow_up',
       patient: ana,
       weightKg: 58.4,
       weightChangeKg: 1.3,
     },
     {
       id: '00000000-0000-4000-8000-000000000202',
+      time: null,
+      type: 'first',
       patient: jose,
       weightKg: 81,
       weightChangeKg: null,
@@ -136,12 +140,38 @@ describe('HomeScreen', () => {
 
     const today = section(t.home.todayTitle);
     expect(today.getByText(t.home.todayCount(2))).toBeInTheDocument();
-    expect(today.getByText('58,4 kg · subió 1,3 kg')).toBeInTheDocument();
+    const anaRow = today.getByRole('link', { name: /Ana Lucía Pérez/ });
+    expect(anaRow).toHaveTextContent('58,4 kg · subió 1,3 kg');
+    expect(anaRow).toHaveAttribute('href', `/patients/${ana.id}`);
     // First consultation: no previous weight to compare with.
-    expect(today.getByText('81,0 kg')).toBeInTheDocument();
-    expect(
-      today.getByRole('link', { name: /Ana Lucía Pérez/ }),
-    ).toHaveAttribute('href', `/patients/${ana.id}`);
+    const joseRow = today.getByRole('link', { name: /José Gregorio/ });
+    expect(joseRow).toHaveTextContent('81,0 kg');
+    expect(joseRow).not.toHaveTextContent('81,0 kg ·');
+  });
+
+  it("shows the hour and type of today's consultations, in the API's order", async () => {
+    openHome();
+    await screen.findByRole('heading', { name: t.home.todayTitle });
+
+    const [first, second] = section(t.home.todayTitle).getAllByRole('listitem');
+    expect(first).toHaveTextContent(/^09:15Ana Lucía Pérez34 años · Control/);
+    expect(second).toHaveTextContent(
+      /^—José Gregorio Blanco34 años · Primera consulta/,
+    );
+  });
+
+  it('drops the hour column when no consultation of the day has one', async () => {
+    openHome({
+      ...home,
+      todayConsultations: home.todayConsultations.map((consultation) => ({
+        ...consultation,
+        time: null,
+      })),
+    });
+    await screen.findByRole('heading', { name: t.home.todayTitle });
+
+    const [first] = section(t.home.todayTitle).getAllByRole('listitem');
+    expect(first).toHaveTextContent(/^Ana Lucía Pérez34 años · Control/);
   });
 
   it('lists the recently viewed patients and links to every patient', async () => {

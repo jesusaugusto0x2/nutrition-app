@@ -50,6 +50,8 @@ function visit(
     id: `00000000-0000-4000-8000-0000000000c${index}`,
     patientId: samplePatient.id,
     date,
+    time: null,
+    type: index === 1 ? 'first' : 'follow_up',
     heightM: index === 1 ? 1.62 : null,
     notes,
     ...values,

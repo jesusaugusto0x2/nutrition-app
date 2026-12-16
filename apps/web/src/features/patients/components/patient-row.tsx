@@ -32,13 +32,19 @@ interface PatientRowProps {
   summary: PatientSummary;
   /**
    * `list`: patients list on phones. `recent`: recently viewed on home.
-   * `today`: today's consultations (needs `time`). `search`: search results.
+   * `today`: today's consultations (needs `kind`). `search`: search results.
    */
   variant: RowVariant;
   /** The clinic's today (`YYYY-MM-DD`), for the age. */
   today: string;
-  /** Consultation time for `today`, e.g. «09:15». */
-  time?: string;
+  /**
+   * Consultation hour for `today`, e.g. «09:15». `null` keeps the column
+   * with a dash, so a list where only some have an hour stays aligned;
+   * without it there is no column.
+   */
+  time?: string | null;
+  /** Consultation type for `today`: «Primera consulta» or «Control». */
+  kind?: string;
   className?: string;
 }
 
@@ -60,22 +66,48 @@ function ageAndLastVisit(
     : `${age} · ${t.patients.noConsultations}`;
 }
 
-/** «58,4 kg · subió 1,3 kg». */
-function weightAndChange({ lastConsultation, weightChange }: PatientSummary) {
+/** «27 años · Control». */
+function ageAndKind({ patient }: PatientSummary, today: string, kind?: string) {
+  const age = t.patients.age(calculateAge(patient.birthDate, today));
+  return kind ? `${age} · ${kind}` : age;
+}
+
+const changeColors = {
+  down: 'xl:text-primary',
+  up: 'xl:text-amber',
+  none: '',
+};
+
+/**
+ * Weight of a consultation of the day and its change. Phones: one line under
+ * the name («58,4 kg · subió 1,3 kg»). From `xl`: at the end of the row, the
+ * change below the weight; narrower, the two home columns leave no room.
+ */
+function WeightAndChange({ lastConsultation, weightChange }: PatientSummary) {
   if (lastConsultation?.weightKg == null) {
-    return t.patients.noConsultations;
+    return null;
   }
-  const weight = formatQuantityWithUnit(lastConsultation.weightKg, 'weight');
-  if (weightChange === null) {
-    return weight;
-  }
-  const direction = changeDirection(weightChange, 'weight');
-  const amount = formatQuantityWithUnit(Math.abs(weightChange), 'weight');
-  const change =
-    direction === 'none'
-      ? t.trendInline.none
-      : t.trendInline[direction](amount);
-  return `${weight} · ${change}`;
+  const direction =
+    weightChange === null ? null : changeDirection(weightChange, 'weight');
+  return (
+    <span className="text-meta text-muted-foreground xl:shrink-0 xl:text-right">
+      <span className="xl:block xl:text-base xl:font-bold xl:text-foreground">
+        {formatQuantityWithUnit(lastConsultation.weightKg, 'weight')}
+      </span>
+      {direction !== null && weightChange !== null && (
+        <>
+          <span className="xl:hidden"> · </span>
+          <span className={changeColors[direction]}>
+            {direction === 'none'
+              ? t.trendInline.none
+              : t.trendInline[direction](
+                  formatQuantityWithUnit(Math.abs(weightChange), 'weight'),
+                )}
+          </span>
+        </>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -87,6 +119,7 @@ export function PatientRow({
   variant,
   today,
   time,
+  kind,
   className,
 }: PatientRowProps) {
   const { patient, lastConsultation, weightChange } = summary;
@@ -104,8 +137,15 @@ export function PatientRow({
         className,
       )}
     >
-      {variant === 'today' && time && (
-        <span className="w-12 shrink-0 font-bold text-primary">{time}</span>
+      {variant === 'today' && time !== undefined && (
+        <span
+          className={cn(
+            'w-12 shrink-0 font-bold text-primary',
+            time === null && 'font-normal text-muted-foreground',
+          )}
+        >
+          {time ?? t.common.notAvailable}
+        </span>
       )}
       {showAvatar && (
         <InitialsAvatar
@@ -113,13 +153,21 @@ export function PatientRow({
           lastName={patient.lastName}
         />
       )}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-bold">{name}</span>
-        <span className="text-meta text-muted-foreground">
-          {variant === 'today'
-            ? weightAndChange(summary)
-            : ageAndLastVisit(summary, today)}
+      <span
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          variant === 'today' && 'xl:flex-row xl:items-center xl:gap-3.5',
+        )}
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-bold">{name}</span>
+          <span className="text-meta text-muted-foreground">
+            {variant === 'today'
+              ? ageAndKind(summary, today, kind)
+              : ageAndLastVisit(summary, today)}
+          </span>
         </span>
+        {variant === 'today' && <WeightAndChange {...summary} />}
       </span>
       {variant === 'list' && lastConsultation?.weightKg != null && (
         <span className="flex shrink-0 flex-col items-end gap-1">

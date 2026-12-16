@@ -10,6 +10,8 @@ function consultation(
     id: `00000000-0000-4000-8000-0000000000${date.slice(5, 7)}`,
     patientId: '00000000-0000-4000-8000-000000000099',
     date,
+    time: null,
+    type: 'follow_up',
     weightKg: 70,
     heightM: null,
     armCm: null,

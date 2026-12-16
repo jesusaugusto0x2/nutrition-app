@@ -29,6 +29,7 @@ const index: { family: string; sections: [id: string, title: string][] }[] = [
       ['google-button', components.googleButton],
       ['or-separator', components.orSeparator],
       ['action-menu', components.actionMenu],
+      ['time-zone', components.timeZone],
     ],
   },
   {

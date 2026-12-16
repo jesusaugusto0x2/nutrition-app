@@ -28,6 +28,17 @@ export function formatDateOrToday(value: string, now = new Date()): string {
     : date;
 }
 
+/**
+ * Time of day `HH:MM`, 24 hours, as the API sends it (clinic-local, so never
+ * shifted by the device's zone).
+ */
+export function formatTime(value: string): string {
+  if (!/^\d{2}:\d{2}$/.test(value)) {
+    throw new RangeError(`Invalid time: ${value}`);
+  }
+  return value;
+}
+
 /** Short date for chart axes: `dd/mm`. */
 export function formatShortDate(value: string): string {
   const [day, month] = dateParts(value);
@@ -39,6 +50,16 @@ export function formatCountdown(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+/** Minutes ahead of UTC as `UTC−4`, `UTC+5:30` or `UTC+0`. */
+export function formatUtcOffset(offsetMinutes: number): string {
+  const total = Math.abs(offsetMinutes);
+  const minutes = total % 60;
+  return [
+    `UTC${offsetMinutes < 0 ? MINUS : '+'}${Math.floor(total / 60)}`,
+    minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : '',
+  ].join('');
 }
 
 /** Decimal number with comma separator, e.g. `74,9`. */

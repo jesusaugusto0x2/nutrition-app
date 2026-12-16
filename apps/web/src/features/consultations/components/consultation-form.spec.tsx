@@ -52,6 +52,8 @@ const older: Consultation = {
   ...base,
   id: '00000000-0000-4000-8000-0000000000c1',
   date: '2026-10-25',
+  time: null,
+  type: 'first',
   weightKg: 70.5,
   waistCm: 85,
   notes: null,
@@ -61,6 +63,8 @@ const newer: Consultation = {
   ...base,
   id: '00000000-0000-4000-8000-0000000000c2',
   date: '2026-11-10',
+  time: '10:30',
+  type: 'follow_up',
   weightKg: 69,
   waistCm: 83,
   notes: 'Nota',
@@ -153,6 +157,7 @@ function bodiesOf(fetchMock: ReturnType<typeof stubConsultationsApi>) {
 }
 
 const dateField = () => screen.getByLabelText(t.consultations.date);
+const timeField = () => screen.getByLabelText(t.consultations.time);
 const weightField = () => screen.getByLabelText(t.consultations.weight);
 const heightField = () => screen.getByLabelText(t.consultations.height);
 const waistField = () => screen.getByLabelText(t.consultations.waist);
@@ -179,6 +184,11 @@ async function openDeleteDialog() {
   });
 }
 
+/** Fixes «now» (only `Date`, so `findBy*` still runs on real timers). */
+function freezeDate(iso: string) {
+  vi.useFakeTimers({ now: new Date(iso), toFake: ['Date'] });
+}
+
 function type(field: HTMLElement, value: string) {
   fireEvent.change(field, { target: { value } });
 }
@@ -194,6 +204,8 @@ describe('ConsultationForm', () => {
   });
 
   it('creates a consultation with live diffs and lands on the profile', async () => {
+    // 10:05 in Caracas.
+    freezeDate('2026-12-10T14:05:00.000Z');
     const fetchMock = stubConsultationsApi();
     openApp(`/patients/${patient.id}/nueva-consulta`);
     await screen.findByRole('heading', {
@@ -202,7 +214,8 @@ describe('ConsultationForm', () => {
 
     // Date defaults to today, the previous values are the hints, and saving
     // waits for the weight.
-    expect(dateField()).toHaveValue(formatDate(todayIn('America/Caracas')));
+    expect(dateField()).toHaveValue('10/12/2026');
+    expect(timeField()).toHaveValue('10:05');
     expect(
       screen.getByText(t.consultations.previous('70,5 kg')),
     ).toBeInTheDocument();
@@ -226,7 +239,8 @@ describe('ConsultationForm', () => {
     expect(await screen.findByText(t.consultations.saved)).toBeInTheDocument();
     expect(bodiesOf(fetchMock)).toEqual([
       {
-        date: todayIn('America/Caracas'),
+        date: '2026-12-10',
+        time: '10:05',
         weightKg: 68.5,
         heightM: 1.62,
         armCm: null,
@@ -241,7 +255,8 @@ describe('ConsultationForm', () => {
       .getByRole('heading', { name: t.consultations.listTitle })
       .closest('section') as HTMLElement;
     const items = within(section).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent(formatDate(todayIn('America/Caracas')));
+    expect(items[0]).toHaveTextContent('10/12/2026');
+    expect(items[0]).toHaveTextContent('10:05');
   });
 
   it('resets the date to today with the shortcut', async () => {
@@ -262,16 +277,14 @@ describe('ConsultationForm', () => {
   it("takes today from the clinic's zone and refuses a later date", async () => {
     // 23:30 on the 10th in Caracas: the 11th is still tomorrow there,
     // although it is already the date in UTC.
-    vi.useFakeTimers({
-      now: new Date('2026-12-11T03:30:00.000Z'),
-      toFake: ['Date'],
-    });
+    freezeDate('2026-12-11T03:30:00.000Z');
     stubConsultationsApi();
     openApp(`/patients/${patient.id}/nueva-consulta`);
     await screen.findByRole('heading', {
       name: t.consultations.newConsultation,
     });
     expect(dateField()).toHaveValue('10/12/2026');
+    expect(timeField()).toHaveValue('23:30');
     type(weightField(), '68,5');
     expect(saveButton()).toBeEnabled();
 
@@ -279,6 +292,102 @@ describe('ConsultationForm', () => {
 
     expect(saveButton()).toBeDisabled();
     expect(dateField()).toHaveAccessibleDescription(t.consultations.dateFuture);
+  });
+
+  it('offers the hour only for today, until the user types one', async () => {
+    freezeDate('2026-12-10T14:05:00.000Z');
+    const fetchMock = stubConsultationsApi();
+    openApp(`/patients/${patient.id}/nueva-consulta`);
+    await screen.findByRole('heading', {
+      name: t.consultations.newConsultation,
+    });
+    const today = screen.getByRole('button', { name: t.consultations.today });
+
+    // «Now» is not when a past consultation took place.
+    type(dateField(), '09/12/2026');
+    expect(timeField()).toHaveValue('');
+    // «Hoy» offers the hour of the click, not of when the page opened.
+    vi.setSystemTime(new Date('2026-12-10T14:20:00.000Z'));
+    fireEvent.click(today);
+    expect(timeField()).toHaveValue('10:20');
+
+    // A typed hour stays whatever the date, and is shown as it was read.
+    type(timeField(), '915');
+    fireEvent.blur(timeField());
+    expect(timeField()).toHaveValue('09:15');
+    type(dateField(), '09/12/2026');
+    expect(timeField()).toHaveValue('09:15');
+    fireEvent.click(today);
+    expect(timeField()).toHaveValue('09:15');
+
+    // Clearing it counts as a choice: it is saved without an hour.
+    type(timeField(), '');
+    fireEvent.click(today);
+    expect(timeField()).toHaveValue('');
+    type(weightField(), '68,5');
+    fireEvent.click(saveButton());
+    await screen.findByText(t.consultations.saved);
+    expect(bodiesOf(fetchMock)).toEqual([
+      expect.objectContaining({ date: '2026-12-10', time: null }),
+    ]);
+  });
+
+  it('refuses an unreadable hour, explained once the field is left', async () => {
+    stubConsultationsApi();
+    openApp(`/patients/${patient.id}/nueva-consulta`);
+    await screen.findByRole('heading', {
+      name: t.consultations.newConsultation,
+    });
+    type(weightField(), '68,5');
+
+    type(timeField(), '25:00');
+    expect(saveButton()).toBeDisabled();
+    expect(timeField()).not.toBeInvalid();
+    fireEvent.blur(timeField());
+    expect(timeField()).toHaveAccessibleDescription(
+      t.consultations.timeInvalid,
+    );
+
+    type(timeField(), '23:59');
+    expect(timeField()).not.toBeInvalid();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('hides the live diff for an hour before the previous consultation', async () => {
+    stubConsultationsApi({ list: [newer, older] });
+    openApp(`/patients/${patient.id}/nueva-consulta`);
+    await screen.findByRole('heading', {
+      name: t.consultations.newConsultation,
+    });
+    type(dateField(), formatDate(newer.date));
+    type(weightField(), '68');
+
+    type(timeField(), '11:00');
+    expect(
+      screen.getByText(formatSignedQuantity(-1, 'weight')),
+    ).toBeInTheDocument();
+
+    type(timeField(), '09:00');
+    expect(
+      screen.queryByText(formatSignedQuantity(-1, 'weight')),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the hour empty when editing a consultation without one', async () => {
+    const fetchMock = stubConsultationsApi({ list: [newer, older] });
+    openApp(`/patients/${patient.id}/consultas/${older.id}/editar`);
+    await screen.findByRole('heading', {
+      name: t.consultations.editOf(formatDate(older.date)),
+    });
+    expect(timeField()).toHaveValue('');
+
+    type(weightField(), '70');
+    fireEvent.click(saveButton());
+
+    await screen.findByText(t.consultations.saved);
+    expect(bodiesOf(fetchMock)).toEqual([
+      expect.objectContaining({ date: older.date, time: null, weightKg: 70 }),
+    ]);
   });
 
   it('links cancel back to the profile without writing', async () => {
@@ -303,6 +412,7 @@ describe('ConsultationForm', () => {
 
     expect(weightField()).toHaveValue('69,0');
     expect(notesField()).toHaveValue('Nota');
+    expect(timeField()).toHaveValue('10:30');
     // The hints come from the older consultation, not from the edited one.
     expect(
       screen.getByText(t.consultations.previous('70,5 kg')),
@@ -315,6 +425,7 @@ describe('ConsultationForm', () => {
     expect(bodiesOf(fetchMock)).toEqual([
       {
         date: '2026-11-10',
+        time: '10:30',
         weightKg: 68,
         heightM: 1.62,
         armCm: null,

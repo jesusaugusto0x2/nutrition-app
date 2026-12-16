@@ -21,3 +21,63 @@ export function browserTimeZone(): string | undefined {
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return timeZoneSchema.safeParse(timeZone).data;
 }
+
+/** What a wall clock and calendar in a zone show at an instant. */
+export interface ZoneClock {
+  /** `YYYY-MM-DD`. */
+  date: string;
+  /** `HH:MM`, 24 hours. */
+  time: string;
+  /** Minutes ahead of UTC at that instant, daylight saving included. */
+  offsetMinutes: number;
+}
+
+// Building a formatter is far slower than using it, and the zone picker
+// shows hundreds of zones.
+const clockFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function clockFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = clockFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'shortOffset',
+    });
+    clockFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+/**
+ * Date, time and UTC offset in `timeZone` at `now`. They come from the same
+ * instant, so date and time agree even across midnight.
+ */
+export function clockIn(timeZone: string, now = new Date()): ZoneClock {
+  const parts = new Map(
+    clockFormatter(timeZone)
+      .formatToParts(now)
+      .map(({ type, value }) => [type, value]),
+  );
+  return {
+    date: `${parts.get('year')}-${parts.get('month')}-${parts.get('day')}`,
+    time: `${parts.get('hour')}:${parts.get('minute')}`,
+    offsetMinutes: parseOffset(parts.get('timeZoneName') ?? ''),
+  };
+}
+
+/** `GMT`, `GMT-4` or `GMT+5:30` to minutes. */
+function parseOffset(name: string): number {
+  const match = /([+-])(\d{1,2})(?::(\d{2}))?$/.exec(name);
+  if (!match) {
+    return 0;
+  }
+  const [, sign, hours, minutes = '0'] = match;
+  const total = Number(hours) * 60 + Number(minutes);
+  return sign === '-' ? -total : total;
+}

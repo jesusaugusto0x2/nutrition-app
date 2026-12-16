@@ -10,23 +10,27 @@ import { Input } from '@/components/ui/input';
 import { FormAlert } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
 import { UnitInput } from '@/components/ui/unit-input';
-import { useClinicToday } from '@/features/auth/use-clinic-today';
+import { useClinicTimeZone } from '@/features/auth/use-clinic-today';
 import { t } from '@/i18n';
 import {
   formatDate,
   formatQuantityWithUnit,
+  formatTime,
   type Quantity,
 } from '@/lib/format';
-import { parseDecimalInput } from '@/lib/parse';
+import { parseDateInput, parseDecimalInput, parseTimeInput } from '@/lib/parse';
+import { clockIn, todayIn } from '@/lib/time-zone';
 import {
   useCreateConsultation,
   useDeleteConsultation,
   useUpdateConsultation,
 } from '../api';
 import {
+  comesAfter,
   type ConsultationFormDraft,
   consultationFormDraftFrom,
   emptyConsultationFormDraft,
+  isTimeUnreadable,
   readConsultationFormDraft,
   readConsultationFormMeasures,
 } from '../record-draft';
@@ -42,11 +46,11 @@ interface ConsultationFormProps {
 
 /**
  * New and edit consultation (spec §9.4): date defaults to the clinic's
- * today and cannot be after it, every
- * measure shows the previous value and a live diff while typing, and saving
- * stays disabled until at least the weight is filled. Both modes navigate
- * back to the profile with the saved notice. Edit mode also offers
- * «Eliminar consulta» behind a confirmation.
+ * today and cannot be after it, the hour is optional and starts as the
+ * clinic's now, every measure shows the previous value and a live diff while
+ * typing, and saving stays disabled until at least the weight is filled.
+ * Both modes navigate back to the profile with the saved notice. Edit mode
+ * also offers «Eliminar consulta» behind a confirmation.
  */
 export function ConsultationForm({
   patientId,
@@ -55,7 +59,8 @@ export function ConsultationForm({
 }: ConsultationFormProps) {
   const editing = consultation !== undefined;
   const navigate = useNavigate();
-  const today = useClinicToday();
+  const timeZone = useClinicTimeZone();
+  const today = todayIn(timeZone);
   const createConsultation = useCreateConsultation(patientId);
   const updateConsultation = useUpdateConsultation(
     patientId,
@@ -68,25 +73,50 @@ export function ConsultationForm({
   const [failure, setFailure] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
-  const [draft, setDraft] = useState<ConsultationFormDraft>(() =>
+  // The moment offered as the date and hour of a new consultation.
+  const [now, setNow] = useState(() => clockIn(timeZone));
+  const [typed, setTyped] = useState<ConsultationFormDraft>(() =>
     consultation
       ? consultationFormDraftFrom(consultation)
-      : emptyConsultationFormDraft(today),
+      : emptyConsultationFormDraft(now),
   );
+  // Until the user types an hour, it follows the date: «now» is only true
+  // for the day it was taken, so another date leaves the hour empty.
+  const [timeTyped, setTimeTyped] = useState(editing);
+  const [timeLeft, setTimeLeft] = useState(false);
+  const typedDate = parseDateInput(typed.date);
+  const offeredTime =
+    typedDate === null || typedDate === now.date ? formatTime(now.time) : '';
+  const draft = timeTyped ? typed : { ...typed, time: offeredTime };
 
   const set =
     (key: keyof ConsultationFormDraft) =>
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft((current) => ({ ...current, [key]: event.target.value }));
+      setTyped((current) => ({ ...current, [key]: event.target.value }));
+
+  const setTime = (time: string) => {
+    setTimeTyped(true);
+    setTyped((current) => ({ ...current, time }));
+  };
+
+  const resetToToday = () => {
+    const current = clockIn(timeZone);
+    setNow(current);
+    setTyped((draft) => ({ ...draft, date: formatDate(current.date) }));
+  };
 
   // Live diff against the previous consultation, only once the draft has a
-  // usable date and weight (diffConsultations throws on a negative span).
+  // usable date and weight and still comes after it (diffConsultations
+  // throws on a negative span).
   const measures = readConsultationFormMeasures(draft);
   const diff =
     previous &&
     measures.date !== null &&
     measures.weightKg !== null &&
-    measures.date >= previous.date
+    comesAfter(
+      { date: measures.date, time: parseTimeInput(draft.time) },
+      previous,
+    )
       ? diffConsultations(previous, {
           date: measures.date,
           weightKg: measures.weightKg,
@@ -101,6 +131,7 @@ export function ConsultationForm({
   const values = readConsultationFormDraft(draft, today);
   const dateInFuture =
     measures.date !== null && !isNotAfterToday(measures.date, today);
+  const timeInvalid = timeLeft && isTimeUnreadable(draft.time);
   const weight = parseDecimalInput(draft.weightKg);
   const weightMissing = weight === null || weight <= 0;
 
@@ -174,35 +205,56 @@ export function ConsultationForm({
     >
       {failure && <FormAlert title={t.common.errorTitle}>{failure}</FormAlert>}
 
-      <FormField
-        label={t.consultations.date}
-        error={dateInFuture ? t.consultations.dateFuture : undefined}
-      >
-        {(controlProps) => (
-          <div className="flex items-center gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-start gap-3 sm:grid-cols-2 sm:gap-[18px]">
+        <FormField
+          label={t.consultations.date}
+          error={dateInFuture ? t.consultations.dateFuture : undefined}
+        >
+          {(controlProps) => (
+            <div className="flex items-center gap-3">
+              <Input
+                {...controlProps}
+                size="lg"
+                inputMode="numeric"
+                placeholder={t.forms.datePlaceholder}
+                value={draft.date}
+                onChange={set('date')}
+              />
+              <Button variant="secondary" size="sm" onClick={resetToToday}>
+                {t.consultations.today}
+              </Button>
+            </div>
+          )}
+        </FormField>
+
+        <FormField
+          label={t.consultations.time}
+          hint={t.consultations.timeOptional}
+          error={timeInvalid ? t.consultations.timeInvalid : undefined}
+        >
+          {(controlProps) => (
             <Input
               {...controlProps}
               size="lg"
               inputMode="numeric"
-              placeholder={t.forms.datePlaceholder}
-              value={draft.date}
-              onChange={set('date')}
+              placeholder={t.consultations.timePlaceholder}
+              value={draft.time}
+              onChange={(event) => {
+                setTimeLeft(false);
+                setTime(event.target.value);
+              }}
+              onBlur={() => {
+                setTimeLeft(true);
+                const time = parseTimeInput(draft.time);
+                // Shows how «915» was read, without claiming an offered hour.
+                if (timeTyped && time !== null) {
+                  setTime(formatTime(time));
+                }
+              }}
             />
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                setDraft((current) => ({
-                  ...current,
-                  date: formatDate(today),
-                }))
-              }
-            >
-              {t.consultations.today}
-            </Button>
-          </div>
-        )}
-      </FormField>
+          )}
+        </FormField>
+      </div>
 
       <FormField
         label={t.consultations.weight}

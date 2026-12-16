@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover';
 import { CircleUserRoundIcon } from 'lucide-react';
+import { useState } from 'react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { AccountPanel, type AccountPanelProps } from './account-panel';
@@ -11,20 +12,28 @@ export const headerAccountTriggerClass =
 /**
  * «Cuenta» button that opens the account panel in a popover. On phones it is
  * the last cell of the bottom bar (opens upwards); in the portal header it
- * opens downwards.
+ * opens downwards. Following a link inside closes it: the layout, and so the
+ * menu, stays mounted between staff screens.
  */
 export function AccountMenu({
   side = 'top',
   triggerClassName,
+  current = false,
   ...account
-}: AccountPanelProps & {
+}: Omit<AccountPanelProps, 'onNavigate'> & {
   side?: 'top' | 'bottom';
   /** The trigger takes the look of the bar or header it sits in. */
   triggerClassName?: string;
+  /** The current screen is one of the menu's. */
+  current?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Popover.Root>
-      <Popover.Trigger className={triggerClassName}>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        aria-current={current ? 'page' : undefined}
+        className={triggerClassName}
+      >
         <CircleUserRoundIcon aria-hidden className="size-6" />
         {t.account.menu}
       </Popover.Trigger>
@@ -43,7 +52,7 @@ export function AccountMenu({
               'outline-none',
             )}
           >
-            <AccountPanel {...account} />
+            <AccountPanel {...account} onNavigate={() => setOpen(false)} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

@@ -41,6 +41,8 @@ const consultation: Consultation = {
   id: '00000000-0000-4000-8000-000000000004',
   patientId: patient.id,
   date: '2026-11-10',
+  time: null,
+  type: 'first',
   weightKg: 70.5,
   heightM: 1.65,
   armCm: 28,

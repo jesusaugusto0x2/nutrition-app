@@ -8,6 +8,7 @@ import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -20,6 +21,7 @@ import {
   formatMeasurement,
 } from '@/lib/format';
 import { consultationsQueryOptions } from '../api';
+import { timeAndType } from '../consultation-label';
 
 /** Every consultation; an archived patient's are only to read (#130). */
 export function ConsultationList({ patientId }: { patientId: string }) {
@@ -92,6 +94,7 @@ function ConsultationCard({
     <Card>
       <CardHeader>
         <CardTitle>{formatDate(consultation.date)}</CardTitle>
+        <CardDescription>{timeAndType(consultation)}</CardDescription>
         {!readOnly && (
           <CardAction>
             <Link

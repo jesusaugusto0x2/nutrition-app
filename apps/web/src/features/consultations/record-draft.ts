@@ -1,11 +1,13 @@
 import type { Consultation } from '@nutri/schemas';
 import { isNotAfterToday } from '@nutri/utils';
-import { formatDate, formatQuantity } from '@/lib/format';
+import { formatDate, formatQuantity, formatTime } from '@/lib/format';
 import {
   parseDateInput,
   parseDecimalInput,
   parseHeightInput,
+  parseTimeInput,
 } from '@/lib/parse';
+import type { ZoneClock } from '@/lib/time-zone';
 import type { MeasureKey } from './measurements';
 
 /** Text typed while correcting a record, one entry per editable field. */
@@ -69,16 +71,17 @@ export function readDraft(draft: RecordDraft): RecordValues | null {
 
 /**
  * Text typed in the full consultation form (the new/edit pages): every
- * record field plus height and notes, one string per input.
+ * record field plus the hour, height and notes, one string per input.
  */
 export type ConsultationFormDraft = Record<
-  'date' | 'heightM' | 'notes' | MeasureKey,
+  'date' | 'time' | 'heightM' | 'notes' | MeasureKey,
   string
 >;
 
 /** Values of the full form, ready to send. Empty fields become `null`. */
 export interface ConsultationFormValues {
   date: string;
+  time: string | null;
   weightKg: number;
   heightM: number | null;
   armCm: number | null;
@@ -88,12 +91,13 @@ export interface ConsultationFormValues {
   notes: string | null;
 }
 
-/** Empty draft for a new consultation, dated the clinic's `today`. */
+/** Draft for a new consultation at `now`, the clinic's date and hour. */
 export function emptyConsultationFormDraft(
-  today: string,
+  now: Pick<ZoneClock, 'date' | 'time'>,
 ): ConsultationFormDraft {
   return {
-    date: formatDate(today),
+    date: formatDate(now.date),
+    time: formatTime(now.time),
     weightKg: '',
     heightM: '',
     armCm: '',
@@ -110,6 +114,7 @@ export function consultationFormDraftFrom(
 ): ConsultationFormDraft {
   return {
     ...draftFrom(consultation),
+    time: consultation.time === null ? '' : formatTime(consultation.time),
     heightM:
       consultation.heightM === null
         ? ''
@@ -152,8 +157,8 @@ export function readConsultationFormMeasures(
 /**
  * Values of a full form draft, or `null` while it cannot be saved: a valid
  * date not after the clinic's `today` and a positive weight are required,
- * filled measurements must be positive numbers and the height a plausible
- * one.
+ * filled measurements must be positive numbers, the height a plausible one
+ * and the hour, if any, readable.
  */
 export function readConsultationFormDraft(
   draft: ConsultationFormDraft,
@@ -168,6 +173,33 @@ export function readConsultationFormDraft(
   if (draft.heightM.trim() !== '' && heightM === null) {
     return null;
   }
+  if (isTimeUnreadable(draft.time)) {
+    return null;
+  }
   const notes = draft.notes.trim();
-  return { ...record, heightM, notes: notes === '' ? null : notes };
+  return {
+    ...record,
+    time: parseTimeInput(draft.time),
+    heightM,
+    notes: notes === '' ? null : notes,
+  };
+}
+
+/** Something was typed as the hour, but it is not one. */
+export function isTimeUnreadable(text: string): boolean {
+  return text.trim() !== '' && parseTimeInput(text) === null;
+}
+
+/**
+ * Whether a consultation at `current` comes after `previous` in the API's
+ * order: by date, then hour, one without an hour being the last of its day
+ * (docs/patients.md, «Consultation hour and type»).
+ */
+export function comesAfter(
+  current: Pick<Consultation, 'date' | 'time'>,
+  previous: Pick<Consultation, 'date' | 'time'>,
+): boolean {
+  const key = ({ date, time }: Pick<Consultation, 'date' | 'time'>) =>
+    `${date} ${time ?? '24:00'}`;
+  return key(current) >= key(previous);
 }

@@ -20,6 +20,8 @@ const row: ConsultationRow = {
   clinicId: CLINIC_ID,
   patientId: PATIENT_ID,
   date: '2026-01-15',
+  time: '09:15:00',
+  isFirst: true,
   weightKg: 70.5,
   heightM: 1.7,
   armCm: null,
@@ -72,6 +74,22 @@ describe('ConsultationsService', () => {
       expect.objectContaining({ id: row.id, weightKg: 70.5 }),
     ]);
     expect(result[0]).not.toHaveProperty('clinicId');
+    expect(result[0]).not.toHaveProperty('isFirst');
+  });
+
+  it('answers the hour without seconds and the derived type', async () => {
+    patientsService.assertExists.mockResolvedValue(undefined);
+    repository.findByPatient.mockResolvedValue([
+      { ...row, time: null, isFirst: false },
+      row,
+    ]);
+
+    const result = await service.listByPatient(CLINIC_ID, PATIENT_ID);
+
+    expect(result.map(({ time, type }) => ({ time, type }))).toEqual([
+      { time: null, type: 'follow_up' },
+      { time: '09:15', type: 'first' },
+    ]);
   });
 
   it('does not touch consultations of a patient outside the clinic', async () => {
@@ -206,8 +224,22 @@ describe('ConsultationsService', () => {
       sex: 'female' as const,
     };
     repository.findOnDate.mockResolvedValue([
-      { id: CONSULTATION_ID, weightKg: 69.5, previousWeightKg: 70.05, patient },
-      { id: CONSULTATION_ID, weightKg: 58.4, previousWeightKg: null, patient },
+      {
+        id: CONSULTATION_ID,
+        time: '09:15:00',
+        isFirst: false,
+        weightKg: 69.5,
+        previousWeightKg: 70.05,
+        patient,
+      },
+      {
+        id: CONSULTATION_ID,
+        time: null,
+        isFirst: true,
+        weightKg: 58.4,
+        previousWeightKg: null,
+        patient,
+      },
     ]);
 
     const result = await service.listOnDate(CLINIC_ID, '2026-12-04');
@@ -216,10 +248,13 @@ describe('ConsultationsService', () => {
     expect(result.map((item) => item.weightChangeKg)).toEqual([-0.55, null]);
     expect(result[0]).toEqual({
       id: CONSULTATION_ID,
+      time: '09:15',
+      type: 'follow_up',
       patient,
       weightKg: 69.5,
       weightChangeKg: -0.55,
     });
+    expect(result[1]).toMatchObject({ time: null, type: 'first' });
   });
 
   describe("the date cannot be after the clinic's today", () => {

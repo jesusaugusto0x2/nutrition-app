@@ -496,6 +496,47 @@ describe('AppModule', () => {
       );
     });
 
+    it('answers the hour and the derived type of each consultation', async () => {
+      const today = calendarDateIn('America/Caracas', new Date());
+      const { clinic, token } = await staffUser();
+      const patient = await insertPatient(connection.db, clinic.id);
+      const path = `clinic/patients/${patient.id}/consultations`;
+      const post = (body: object) =>
+        request(path, token, { method: 'POST', body: JSON.stringify(body) });
+
+      const morning = await post({
+        date: today,
+        time: '09:15',
+        weightKg: 70,
+        type: 'follow_up',
+      });
+      const noHour = await post({ date: today, weightKg: 69.5 });
+      const badHour = await post({ date: today, time: '25:00', weightKg: 70 });
+
+      expect(morning.status).toBe(201);
+      await expect(morning.json()).resolves.toMatchObject({
+        time: '09:15',
+        type: 'first',
+      });
+      await expect(noHour.json()).resolves.toMatchObject({
+        time: null,
+        type: 'follow_up',
+      });
+      expect(badHour.status).toBe(400);
+      expect(apiErrorSchema.parse(await badHour.json()).details).toEqual([
+        expect.objectContaining({ path: 'time' }),
+      ]);
+      const home = homeSchema.parse(
+        await (await request('clinic/home', token)).json(),
+      );
+      expect(
+        home.todayConsultations.map(({ time, type }) => [time, type]),
+      ).toEqual([
+        ['09:15', 'first'],
+        [null, 'follow_up'],
+      ]);
+    });
+
     it("cannot read another clinic's consultations", async () => {
       const { token } = await staffUser();
       const other = await staffUser();

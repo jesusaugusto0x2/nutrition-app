@@ -3,6 +3,7 @@ import {
   formatChange,
   formatCountdown,
   formatDate,
+  formatTime,
   formatDateOrToday,
   formatDecimal,
   formatMeasurement,
@@ -12,6 +13,7 @@ import {
   formatQuantityWithUnit,
   formatShortDate,
   formatSignedQuantity,
+  formatUtcOffset,
 } from './format';
 
 describe('formatDate', () => {
@@ -43,6 +45,17 @@ describe('formatDateOrToday', () => {
   it('shows the plain date for any other day', () => {
     const yesterday = new Date(2026, 11, 4, 23, 59);
     expect(formatDateOrToday(yesterday.toISOString(), now)).toBe('04/12/2026');
+  });
+});
+
+describe('formatTime', () => {
+  it('shows a 24-hour time of day as written, without any zone shift', () => {
+    expect(formatTime('09:15')).toBe('09:15');
+    expect(formatTime('23:59')).toBe('23:59');
+  });
+
+  it('rejects anything else', () => {
+    expect(() => formatTime('09:15:00')).toThrow(RangeError);
   });
 });
 
@@ -154,5 +167,17 @@ describe('formatSignedQuantity', () => {
   it('formats the signed difference without unit', () => {
     expect(formatSignedQuantity(-2.3, 'weight')).toBe('\u22122,3');
     expect(formatSignedQuantity(1, 'length')).toBe('+1');
+  });
+});
+
+describe('formatUtcOffset', () => {
+  it.each([
+    [-240, 'UTC−4'],
+    [0, 'UTC+0'],
+    [330, 'UTC+5:30'],
+    [-570, 'UTC−9:30'],
+    [840, 'UTC+14'],
+  ])('formats %d minutes as %s', (minutes, text) => {
+    expect(formatUtcOffset(minutes)).toBe(text);
   });
 });
