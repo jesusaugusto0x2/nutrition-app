@@ -1,3 +1,5 @@
+import { QueryClient } from '@tanstack/react-query';
+import type { AnyRoute } from '@tanstack/react-router';
 import { configure } from '@testing-library/react';
 // Adds DOM matchers (toBeInTheDocument, toHaveAttribute, ...) to Vitest.
 import '@testing-library/jest-dom/vitest';
@@ -11,6 +13,13 @@ import '@testing-library/jest-dom/vitest';
 configure({ asyncUtilTimeout: 5000 });
 
 /*
+ * The screens are lazy: each route's component loads on the first visit. In a
+ * spec that visit is the first test, which took 4 to 5 s on a CI runner
+ * against 0.5 s for the next ones, and went over the 5 s limit of a test as
+ * the app grew. So importing the router here also loads every screen: the
+ * time counts as the file's import, not as a test's. `/dev/components` is
+ * left out, since only its own spec opens it and it imports the whole catalog.
+ *
  * Routers in specs never show the pending component. While a navigation
  * loads, the router arms a `defaultPendingMs` timer to show it; a spec that
  * ends before the load settles leaves that timer behind, and when it fires
@@ -21,6 +30,12 @@ configure({ asyncUtilTimeout: 5000 });
  */
 vi.mock('@/app/router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/router')>();
+  const loader = actual.createAppRouter(new QueryClient());
+  await Promise.all(
+    Object.values<AnyRoute>(loader.routesById)
+      .filter((route) => !route.id.startsWith('/dev/'))
+      .map((route) => loader.loadRouteChunk(route)),
+  );
   return {
     ...actual,
     createAppRouter: (...args: Parameters<typeof actual.createAppRouter>) => {
