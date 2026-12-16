@@ -13,9 +13,21 @@ export function readThrottle(error: unknown): Throttle | null {
   if (!(error instanceof ApiClientError) || error.status !== 429) {
     return null;
   }
-  const { retryAfterSeconds: seconds } = error;
+  return throttleFor(error.retryAfterSeconds);
+}
+
+/**
+ * The end of a wait on this device's clock. The API sends how long to wait,
+ * never a time, so a device with the wrong time still counts down right.
+ */
+export function throttleFor(seconds: number | null): Throttle {
   return {
     retryAt: seconds === null ? null : Date.now() + seconds * 1000,
-    minutes: seconds === null ? null : Math.ceil(seconds / 60),
+    minutes: seconds === null ? null : toMinutes(seconds),
   };
+}
+
+/** Whole minutes, rounded up: never promises a shorter wait. */
+export function toMinutes(seconds: number): number {
+  return Math.ceil(seconds / 60);
 }

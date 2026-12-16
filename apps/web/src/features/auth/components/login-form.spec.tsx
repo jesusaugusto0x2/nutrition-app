@@ -60,6 +60,12 @@ const patient: Patient = {
   updatedAt: '2026-01-01T10:00:00.000Z',
 };
 
+const wrongCredentials = (remaining: number, pauseSeconds = 900) =>
+  json(401, {
+    ...apiError(401, 'INVALID_CREDENTIALS'),
+    signInAttempts: { remaining, pauseSeconds },
+  });
+
 function json(status: number, body: unknown, headers?: HeadersInit) {
   return new Response(JSON.stringify(body), { status, headers });
 }
@@ -321,6 +327,82 @@ describe('LoginForm', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/login');
   });
+
+  it.each([
+    [4, 'Te quedan 4 intentos antes de una pausa de 15 minutos.'],
+    [1, 'Te queda 1 intento antes de una pausa de 15 minutos.'],
+  ])('says when %i attempts are left', async (remaining, text) => {
+    stubApi(() => wrongCredentials(remaining));
+    await openLogin();
+
+    submit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `${t.auth.invalidCredentialsBody} ${text}`,
+    );
+    expect(submitButton()).toBeEnabled();
+  });
+
+  it('says nothing about attempts when the API does not report them', async () => {
+    stubApi(() => json(401, apiError(401, 'INVALID_CREDENTIALS')));
+    await openLogin();
+
+    submit();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      t.auth.invalidCredentialsTitle + t.auth.invalidCredentialsBody,
+    );
+  });
+
+  it('forgets the attempts left when the email changes', async () => {
+    stubApi(() => wrongCredentials(2));
+    await openLogin();
+    submit();
+    await screen.findByRole('alert');
+
+    type(emailField(), 'otra@example.com');
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('starts the countdown when the failed attempt was the last one', async () => {
+    freezeClock();
+    stubApi(() => wrongCredentials(0, 872));
+    await openLogin();
+
+    submit();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(t.auth.tooManyAttemptsTitle);
+    expect(alert).toHaveTextContent(t.auth.tooManyAttemptsBody(15));
+    expect(passwordField()).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: t.auth.submitLocked('14:32') }),
+    ).toBeDisabled();
+  });
+
+  it.each(['2020-01-01T00:00:00.000Z', '2035-01-01T00:00:00.000Z'])(
+    'counts down the same on a device whose clock says %s',
+    async (deviceTime) => {
+      freezeClock();
+      vi.setSystemTime(new Date(deviceTime));
+      stubApi(() =>
+        json(429, apiError(429, 'TOO_MANY_REQUESTS'), {
+          'Retry-After': '872',
+          Date: 'Tue, 15 Dec 2026 12:00:00 GMT',
+        }),
+      );
+      await openLogin();
+
+      submit();
+
+      expect(
+        await screen.findByRole('button', {
+          name: t.auth.submitLocked('14:32'),
+        }),
+      ).toBeDisabled();
+    },
+  );
 
   it('blocks the password and counts down while rate limited', async () => {
     freezeClock();

@@ -257,6 +257,8 @@ the hash.
   time does not reveal which emails have an account. A thrown
   `HttpException` can carry a specific `code`; `AllExceptionsFilter` keeps
   it when it is a known `ApiErrorCode`.
+- **Attempts left (#97):** that 401 also carries `signInAttempts`, see
+  [Rate limiting](#rate-limiting-20).
 - **Session fixation:** sign-in always creates a new session and revokes
   the one of the incoming cookie, if any.
 - A correct password on an unverified email → 403 `EMAIL_NOT_VERIFIED` (see
@@ -616,7 +618,8 @@ them. Each one only reads what the one before it set:
 
   | API answer                | Shown                                        |
   | ------------------------- | -------------------------------------------- |
-  | 401 `INVALID_CREDENTIALS` | one generic message                          |
+  | 401 `INVALID_CREDENTIALS` | one generic message and the attempts left    |
+  | the same, none left       | as a 429, with the wait of the body          |
   | 429 with `Retry-After`    | wait in minutes; password and submit blocked |
   | 429 without it            | "in a few minutes"; nothing blocked          |
   | 403 `EMAIL_NOT_VERIFIED`  | "resend email" action                        |
@@ -625,7 +628,10 @@ them. Each one only reads what the one before it set:
 - **The live countdown is only on the submit button.** Text inside
   `role="alert"` is read aloud whenever it changes, so the alert keeps the
   minutes computed when the 429 arrived.
-- **Changing the email lifts the block:** the 5-attempt limit counts per email
+- **The device's clock does not matter:** the API sends how long to wait,
+  never a time, and the countdown runs on the device's own clock.
+- **Changing the email lifts the block** and removes the attempts left with
+  their alert: the 5-attempt limit counts per email
   and someone may simply have mistyped it. If the IP limit was the one hit, the
   next attempt gets a new 429 with the right wait. The block is client state
   only; reloading loses it and the API still answers 429.
@@ -642,8 +648,6 @@ them. Each one only reads what the one before it set:
   ahora» are `Link`s to `/forgot-password` (#24). «Crear cuenta» is a `Link`
   to `/sign-up` (#23).
 - **Differences from the prototype, on purpose:**
-  - No "te quedan N intentos": the API does not report it, and #22 asks for
-    one generic message.
   - No "mantener la sesión abierta": sessions have one lifetime and the API has
     no such option.
   - "¿Olvidaste tu contraseña?" sits under the field on desktop too, so there
@@ -864,6 +868,21 @@ stays disabled: the SPA and the API share one origin.
 - **429 response:** `AllExceptionsFilter` returns the usual error shape with
   code `TOO_MANY_REQUESTS` and a single `Retry-After` header (seconds). No
   `X-RateLimit-*` headers are sent.
+- **Attempts left on a failed sign-in (#97):** the 401 `INVALID_CREDENTIALS`
+  body carries `signInAttempts: { remaining, pauseSeconds }`, declared in
+  `apiErrorSchema`. `remaining` is the smaller of the two counters. They
+  count requests before any account lookup, so the numbers are the same
+  whether or not the email has an account. `pauseSeconds` is how long the
+  pause will last or, with `remaining: 0`, how long is left of it. It is in
+  the body, not in headers, because the two numbers belong together, the
+  shared schema validates them, and `Retry-After` keeps meaning "this request
+  was refused". `FailedSignInService` computes it; `LocalAuthGuard` adds it.
+- **The last failed attempt starts the pause.** In `@nestjs/throttler` each
+  hit expires on its own after the window, and a full 15-minute block starts
+  only with the first request over the limit. After the fifth failure there
+  was no true wait to report: retrying at once started 15 new minutes. So a
+  failure that uses the last attempt counts one hit more, which starts the
+  block then. A correct password on the last attempt does not.
 - **Client IP (`CLIENT_IP_SOURCE`, required in production).** The ticket
   planned an exact Express `trust proxy` hop count, but Railway says its hop
   count is not fixed and publishes no proxy ranges. Its docs name
