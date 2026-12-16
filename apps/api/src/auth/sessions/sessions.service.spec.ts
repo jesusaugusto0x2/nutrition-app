@@ -10,6 +10,7 @@ import { SessionsRepository } from './sessions.repository';
 import {
   SESSION_ABSOLUTE_LIFETIME_MS,
   SESSION_IDLE_TIMEOUT_MS,
+  SESSION_SHORT_LIFETIME_MS,
   SESSION_TOUCH_INTERVAL_MS,
   SessionsService,
 } from './sessions.service';
@@ -86,6 +87,18 @@ describe('SessionsService', () => {
       userAgent: 'Agent',
     });
     expect(JSON.stringify(repository.create.mock.calls)).not.toContain(token);
+  });
+
+  it('ends a session that is not kept open after 12 hours', async () => {
+    const { expiresAt } = await service.create(USER_ID, null, { keep: false });
+
+    expect(SESSION_SHORT_LIFETIME_MS).toBe(12 * 60 * 60 * 1000);
+    expect(expiresAt).toEqual(
+      new Date(NOW.getTime() + SESSION_SHORT_LIFETIME_MS),
+    );
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresAt }),
+    );
   });
 
   it('generates a different token for every session', async () => {

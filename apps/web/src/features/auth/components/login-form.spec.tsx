@@ -272,7 +272,24 @@ describe('LoginForm', () => {
 
     await waitFor(() => {
       expect(bodyOf(fetchMock, '/api/auth/sign-in')).toBe(
-        '{"email":"ana@example.com","password":"clave correcta"}',
+        '{"email":"ana@example.com","password":"clave correcta","keepSession":true}',
+      );
+    });
+  });
+
+  it('asks to end the session with the browser when the box is unchecked', async () => {
+    const fetchMock = stubApi(() => json(200, user));
+    await openLogin();
+    const box = screen.getByRole('checkbox');
+    expect(box).toBeChecked();
+
+    fireEvent.click(box);
+    expect(box).not.toBeChecked();
+    submit();
+
+    await waitFor(() => {
+      expect(bodyOf(fetchMock, '/api/auth/sign-in')).toBe(
+        '{"email":"ana@example.com","password":"clave correcta","keepSession":false}',
       );
     });
   });
@@ -379,6 +396,7 @@ describe('LoginForm', () => {
     expect(
       screen.getByRole('button', { name: t.auth.submitLocked('14:32') }),
     ).toBeDisabled();
+    expect(screen.getByRole('checkbox')).toBeInTheDocument();
   });
 
   it.each(['2020-01-01T00:00:00.000Z', '2035-01-01T00:00:00.000Z'])(

@@ -34,8 +34,15 @@ export class SessionCookie {
     };
   }
 
-  set(response: Response, token: string, expiresAt: Date): void {
-    response.cookie(this.name, token, { ...this.options, expires: expiresAt });
+  /**
+   * With `expiresAt: null` the browser drops the cookie when it closes. One
+   * that restores its tabs may keep it, so the session row expires too.
+   */
+  set(response: Response, token: string, expiresAt: Date | null): void {
+    response.cookie(this.name, token, {
+      ...this.options,
+      ...(expiresAt && { expires: expiresAt }),
+    });
   }
 
   clear(response: Response): void {

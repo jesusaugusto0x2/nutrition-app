@@ -15,7 +15,11 @@ import { AllExceptionsFilter } from '../common/filters/all-exceptions.filter';
 import { APP_CONFIG } from '../config/app-config';
 import type { Database, DatabaseConnection } from '../database/client';
 import { DATABASE } from '../database/database.tokens';
-import { authTokens, users } from '../database/schema';
+import {
+  authTokens,
+  sessions as sessionsTable,
+  users,
+} from '../database/schema';
 import { insertAuthToken, insertUser } from '../database/testing/fixtures';
 import { createTestDatabase } from '../database/testing/test-database';
 import { TransactionRunner } from '../database/transaction-runner';
@@ -35,7 +39,11 @@ import {
   VERIFY_EMAIL_RATE_LIMITS,
 } from './rate-limit/rate-limit';
 import { PRODUCTION_SESSION_COOKIE } from './sessions/session-cookie';
-import { SessionsService } from './sessions/sessions.service';
+import {
+  SESSION_ABSOLUTE_LIFETIME_MS,
+  SESSION_SHORT_LIFETIME_MS,
+  SessionsService,
+} from './sessions/sessions.service';
 import { hashOpaqueToken } from './tokens/opaque-token';
 
 const PASSWORD = 'correct horse battery staple';
@@ -249,6 +257,48 @@ describe('AuthController', () => {
         expect(response.headers.getSetCookie()).toEqual([]);
       }
     });
+
+    it.each([
+      ['checked', { keepSession: true }, SESSION_ABSOLUTE_LIFETIME_MS],
+      ['missing', {}, SESSION_ABSOLUTE_LIFETIME_MS],
+      ['unchecked', { keepSession: false }, SESSION_SHORT_LIFETIME_MS],
+    ])(
+      'limits the session and its cookie with keepSession %s',
+      async (name, body, lifetime) => {
+        const email = `keep-${name}@example.com`;
+        await insertUser(connection.db, {
+          email,
+          passwordHash,
+          emailVerifiedAt: VERIFIED_AT,
+        });
+
+        const response = await post('sign-in', {
+          email,
+          password: PASSWORD,
+          ...body,
+        });
+
+        expect(response.status).toBe(200);
+        const [row] = await connection.db
+          .select()
+          .from(sessionsTable)
+          .where(
+            eq(
+              sessionsTable.tokenHash,
+              hashOpaqueToken(sessionTokenFrom(response)),
+            ),
+          );
+        expect(row.expiresAt.getTime() - row.lastUsedAt.getTime()).toBe(
+          lifetime,
+        );
+        const [cookie] = response.headers.getSetCookie();
+        if (lifetime === SESSION_SHORT_LIFETIME_MS) {
+          expect(cookie).not.toMatch(/Expires|Max-Age/i);
+        } else {
+          expect(cookie).toContain(`Expires=${row.expiresAt.toUTCString()}`);
+        }
+      },
+    );
 
     it('rejects a malformed body with a validation error before hashing', async () => {
       const tooLong = 'a'.repeat(257);

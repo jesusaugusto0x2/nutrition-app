@@ -6,6 +6,7 @@ import { LockIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
+import { CheckboxField } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { FormAlert, SuccessNotice } from '@/components/ui/notice';
@@ -155,7 +156,7 @@ export function LoginForm({ redirect, error }: LoginSearch) {
   const emailAuthEnabled = authConfig?.emailAuthEnabled ?? true;
   const { control, handleSubmit, formState } = useForm({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', keepSession: true },
   });
 
   const retryAt = failure?.kind === 'throttled' ? failure.retryAt : null;
@@ -273,6 +274,30 @@ export function LoginForm({ redirect, error }: LoginSearch) {
                 {t.auth.forgotPassword}
               </Link>
             </div>
+
+            <Controller
+              name="keepSession"
+              control={control}
+              render={({ field }) => (
+                <CheckboxField
+                  // `hidden` also keeps the other text from screen readers.
+                  label={
+                    <>
+                      <span className="lg:hidden">
+                        {t.auth.keepSessionPhone}
+                      </span>
+                      <span className="hidden lg:inline">
+                        {t.auth.keepSessionComputer}
+                      </span>
+                    </>
+                  }
+                  name={field.name}
+                  inputRef={field.ref}
+                  checked={field.value}
+                  onCheckedChange={(checked) => field.onChange(checked)}
+                />
+              )}
+            />
 
             <Button
               type="submit"

@@ -31,6 +31,11 @@ class TestController {
     this.cookie.set(response, TOKEN, EXPIRES_AT);
   }
 
+  @Get('set-until-close')
+  setUntilClose(@Res({ passthrough: true }) response: Response): void {
+    this.cookie.set(response, TOKEN, null);
+  }
+
   @Get('clear')
   clear(@Res({ passthrough: true }) response: Response): void {
     this.cookie.clear(response);
@@ -95,6 +100,14 @@ describe('SessionCookie', () => {
 
       expect(response.headers.getSetCookie()).toEqual([
         `${PRODUCTION_SESSION_COOKIE}=${TOKEN}; Path=/; Expires=${EXPIRES_AT.toUTCString()}; HttpOnly; Secure; SameSite=Lax`,
+      ]);
+    });
+
+    it('sets a cookie without an expiry that ends with the browser', async () => {
+      const response = await fetch(`${baseUrl}/set-until-close`);
+
+      expect(response.headers.getSetCookie()).toEqual([
+        `${PRODUCTION_SESSION_COOKIE}=${TOKEN}; Path=/; HttpOnly; Secure; SameSite=Lax`,
       ]);
     });
 

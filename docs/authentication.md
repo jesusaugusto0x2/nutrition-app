@@ -96,6 +96,15 @@ them and names the missing variable, never its value.
   always write. Both checks run in the lookup query; a session that fails
   them is deleted when its token is next presented. Time comes from an
   injected `CLOCK` (`common/clock`) so expiry is tested deterministically.
+- **«Mantener la sesión abierta» (#97):** only on email and password sign-in.
+  `POST sign-in` takes an optional boolean `keepSession`; `true`, the default
+  also when the field is missing, keeps the lifetimes above. With `false` the
+  cookie has no `Expires`, so it ends when the browser closes, and the session
+  expires 12 hours after sign-in (`SESSION_SHORT_LIFETIME_MS`). The server
+  limit is needed because a browser that restores its tabs may keep the
+  cookie too. The cookie is only written when a session is created, so
+  nothing makes it persistent later, and `expires_at` already holds the
+  limit. Google, email verification and invitations always keep the session.
 - **Implementation:** `auth/sessions/`: `SessionsRepository`,
   `SessionsService` (`create`, `validate`, `revoke`, `revokeAllForUser`,
   `deleteInactive`) and the `SessionCookie` helper (set, clear, read). Cookies
@@ -243,9 +252,10 @@ the hash.
 
 ## Email and password sign-in (#11)
 
-- `POST /api/auth/sign-in` `{ email, password }` (`signInSchema`) → 200 with
-  `authUserSchema` and the session cookie. `POST /api/auth/sign-out` → 204,
-  revokes the current session (if any) and clears the cookie.
+- `POST /api/auth/sign-in` `{ email, password, keepSession? }`
+  (`signInSchema`) → 200 with `authUserSchema` and the session cookie.
+  `POST /api/auth/sign-out` → 204, revokes the current session (if any) and
+  clears the cookie.
 - Passport's local strategy (`usernameField: 'email'`) behind
   `LocalAuthGuard`. Guards run before pipes, so the guard validates the body
   with `signInSchema` itself: a malformed body gets the usual 400
@@ -637,6 +647,9 @@ them. Each one only reads what the one before it set:
   only; reloading loses it and the API still answers 429.
 - **`ApiClientError.retryAfterSeconds`** carries the header. Only the seconds
   form is read, which is what `AuthThrottlerGuard` sends.
+- **«Mantener la sesión abierta»** is checked by default. It says «en este
+  teléfono» below `lg` and «en esta computadora» from `lg`: both texts are in
+  the label and CSS hides one, also from screen readers.
 - **Validation messages are chosen in the form,** because `signInSchema`
   messages are English: the schema decides whether a field is valid, the form
   picks the Spanish text.
@@ -648,8 +661,6 @@ them. Each one only reads what the one before it set:
   ahora» are `Link`s to `/forgot-password` (#24). «Crear cuenta» is a `Link`
   to `/sign-up` (#23).
 - **Differences from the prototype, on purpose:**
-  - No "mantener la sesión abierta": sessions have one lifetime and the API has
-    no such option.
   - "¿Olvidaste tu contraseña?" sits under the field on desktop too, so there
     is a single link and the tab order goes through the password first.
 

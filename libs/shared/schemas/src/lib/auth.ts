@@ -92,6 +92,11 @@ export const PASSWORD_MAX_LENGTH = 256;
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /**
+   * «Mantener la sesión abierta». Without it the session ends with the
+   * browser, or after 12 hours. Optional: a cached web app may not send it.
+   */
+  keepSession: z.boolean().default(true),
 });
 
 export type SignIn = z.infer<typeof signInSchema>;

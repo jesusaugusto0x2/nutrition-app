@@ -613,6 +613,8 @@ export const es = {
     password: 'Contraseña',
     passwordRequired: 'Escribe tu contraseña.',
     forgotPassword: '¿Olvidaste tu contraseña?',
+    keepSessionPhone: 'Mantener la sesión abierta en este teléfono',
+    keepSessionComputer: 'Mantener la sesión abierta en esta computadora',
     submit: 'Entrar',
     submitLocked: (time: string) => `Entrar · disponible en ${time}`,
     noAccount: '¿Eres nutricionista y no tienes cuenta?',

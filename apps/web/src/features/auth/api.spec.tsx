@@ -123,7 +123,11 @@ describe('auth api', () => {
       });
 
       await act(() =>
-        result.current.mutateAsync({ email: 'a@b.co', password: 'x' }),
+        result.current.mutateAsync({
+          email: 'a@b.co',
+          password: 'x',
+          keepSession: true,
+        }),
       );
 
       expect(queryClient.getQueryState(authKeys.me)).toBeUndefined();

@@ -10,7 +10,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import type { AuthConfig, AuthMe, AuthUser } from '@nutri/schemas';
+import type { AuthConfig, AuthMe, AuthUser, SignIn } from '@nutri/schemas';
 import type { Request, Response } from 'express';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -49,6 +49,7 @@ import { SignUpService } from './sign-up/sign-up.service';
 /** Request after `LocalAuthGuard` accepted the credentials. */
 interface SignedInRequest extends Request {
   user: AuthUser;
+  body: SignIn;
 }
 
 // Not under /api/clinic or /api/portal: signing in comes before both.
@@ -101,7 +102,8 @@ export class AuthController {
     @Req() request: SignedInRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthUser> {
-    await this.startSession(request.user.id, request, response);
+    const { keepSession } = request.body;
+    await this.startSession(request.user.id, request, response, keepSession);
     return request.user;
   }
 
@@ -208,12 +210,14 @@ export class AuthController {
     userId: string,
     request: Request,
     response: Response,
+    keep = true,
   ): Promise<void> {
     const { token, expiresAt } = await this.authService.startSession(
       userId,
       this.sessionCookie.read(request),
       request.get('user-agent'),
+      { keep },
     );
-    this.sessionCookie.set(response, token, expiresAt);
+    this.sessionCookie.set(response, token, keep ? expiresAt : null);
   }
 }

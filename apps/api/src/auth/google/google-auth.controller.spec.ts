@@ -212,8 +212,9 @@ describe('GoogleAuthController', () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toBe('/onboarding');
+      // Persistent: «Mantener la sesión abierta» is only for passwords.
       expect(setCookie(response, PRODUCTION_SESSION_COOKIE)).toMatch(
-        /HttpOnly; Secure; SameSite=Lax$/,
+        /Expires=[^;]+ GMT; HttpOnly; Secure; SameSite=Lax$/,
       );
       const user = await userByEmail('new@gmail.com');
       expect(user).toMatchObject({ name: 'Ana', passwordHash: null });
