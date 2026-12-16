@@ -2,12 +2,12 @@
 
 The nutritionist's daily tool: patients, their consultations with
 measurements, nutrition history, internal notes and the home screen. This is
-the reference for the Patients & consultations epic (#73). Every ticket of
-the epic fills in its own section in the same pull request as the change.
+the reference for the Patients & consultations epic (#73) and its follow-ups
+(#128). Every ticket fills in its own section in the same pull request as the
+change.
 
-**Status: in progress (#73).** What is built and verified is described per
-section; the epic is done when every ticket is closed and this doc matches
-what runs in production.
+**Status: built (#73, #128).** Every ticket of both epics is implemented; each
+section says what it does and why.
 
 Domain terms and layout: [CLAUDE.md](../CLAUDE.md). Design export §6–§9 and
 §13 (2026-11-19) is the visual reference; this doc records the decisions the

@@ -88,6 +88,9 @@ Details worth knowing:
   (`apps/web/src/test-setup.ts`). The default 1 s failed the first render of a
   lazy route in CI and locally whenever `pnpm test` ran every project at once.
   A passing wait still returns as soon as it can.
+- **Web specs load every screen when they import the router**
+  (`apps/web/src/test-setup.ts`), so the lazy routes count as the file's import
+  and not as its first test. See [Flaky tests](#flaky-tests).
 - **Web spec routers never show the pending component**
   (`apps/web/src/test-setup.ts` mocks `createAppRouter` with
   `defaultPendingMs: Infinity`). Otherwise a spec that ends while a navigation
@@ -320,6 +323,16 @@ countdown's interval ticked. Specs that assert an exact countdown call
 `Date`, `setInterval` and `clearInterval`, so the countdown moves only with
 `vi.advanceTimersByTime`, while `setTimeout` stays real and `findBy*` keeps
 working. Never fix it by raising a timeout.
+
+**The first test of a web spec times out in 5 s, and the others take half a
+second.** The screens are lazy, so the first test that opened one also loaded
+it: 4 to 5 s on a CI runner, and more as the app grew (`archive-patient.spec`
+failed `main` on 2026-12-16, which also skipped that deploy). The web setup now
+loads every screen except `/dev/components` when a spec imports
+`@/app/router`, before any test starts. If it comes back, look for something
+else loaded on demand by the first test. To reproduce it, keep every core busy
+while `pnpm exec vitest run` runs in `apps/web`. Never fix it by raising a
+timeout.
 
 ### Pull requests with no result
 
