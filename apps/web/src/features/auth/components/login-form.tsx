@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type SignIn, signInSchema } from '@nutri/schemas';
+import { type SignIn, type SignInAttempts, signInSchema } from '@nutri/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { LockIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
+import { CheckboxField } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { FormAlert, SuccessNotice } from '@/components/ui/notice';
@@ -22,12 +23,13 @@ import {
 } from '../api';
 import { homePath } from '../home-path';
 import type { LoginSearch } from '../redirect';
-import { readThrottle } from '../throttle';
+import { readThrottle, throttleFor, toMinutes } from '../throttle';
 import { useSecondsUntil } from '../use-seconds-until';
 import { GoogleButton } from './google-button';
 
 type Failure =
-  | { kind: 'credentials' }
+  /** `attempts` is `null` when the API does not report them. */
+  | { kind: 'credentials'; attempts: SignInAttempts | null }
   /** Both `null` without a `Retry-After`; `retryAt` is epoch milliseconds. */
   | { kind: 'throttled'; retryAt: number | null; minutes: number | null }
   | { kind: 'unverified'; email: string }
@@ -43,12 +45,19 @@ function toFailure(error: unknown, email: string): Failure {
   }
   switch (error.body?.code) {
     case 'INVALID_CREDENTIALS':
-      return { kind: 'credentials' };
+      return toCredentialsFailure(error.body.signInAttempts ?? null);
     case 'EMAIL_NOT_VERIFIED':
       return { kind: 'unverified', email };
     default:
       return { kind: 'unknown' };
   }
+}
+
+/** The attempt that used the last one already started the pause. */
+function toCredentialsFailure(attempts: SignInAttempts | null): Failure {
+  return attempts?.remaining === 0
+    ? { kind: 'throttled', ...throttleFor(attempts.pauseSeconds) }
+    : { kind: 'credentials', attempts };
 }
 
 function UnverifiedAlert({ email }: { email: string }) {
@@ -108,6 +117,11 @@ function FailureAlert({ failure }: { failure: Failure }) {
       return (
         <FormAlert title={t.auth.invalidCredentialsTitle}>
           {t.auth.invalidCredentialsBody}
+          {failure.attempts &&
+            ` ${t.auth.attemptsLeft(
+              failure.attempts.remaining,
+              toMinutes(failure.attempts.pauseSeconds),
+            )}`}
         </FormAlert>
       );
     case 'throttled':
@@ -142,7 +156,7 @@ export function LoginForm({ redirect, error }: LoginSearch) {
   const emailAuthEnabled = authConfig?.emailAuthEnabled ?? true;
   const { control, handleSubmit, formState } = useForm({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', keepSession: true },
   });
 
   const retryAt = failure?.kind === 'throttled' ? failure.retryAt : null;
@@ -210,10 +224,14 @@ export function LoginForm({ redirect, error }: LoginSearch) {
                     <Input
                       {...controlProps}
                       {...field}
-                      // The limit counts per email: another one may go through.
+                      // The limit counts per email: another one may go through
+                      // and has its own attempts left.
                       onChange={(event) => {
                         field.onChange(event);
-                        if (failure?.kind === 'throttled') {
+                        if (
+                          failure?.kind === 'throttled' ||
+                          failure?.kind === 'credentials'
+                        ) {
                           setFailure(null);
                         }
                       }}
@@ -256,6 +274,30 @@ export function LoginForm({ redirect, error }: LoginSearch) {
                 {t.auth.forgotPassword}
               </Link>
             </div>
+
+            <Controller
+              name="keepSession"
+              control={control}
+              render={({ field }) => (
+                <CheckboxField
+                  // `hidden` also keeps the other text from screen readers.
+                  label={
+                    <>
+                      <span className="lg:hidden">
+                        {t.auth.keepSessionPhone}
+                      </span>
+                      <span className="hidden lg:inline">
+                        {t.auth.keepSessionComputer}
+                      </span>
+                    </>
+                  }
+                  name={field.name}
+                  inputRef={field.ref}
+                  checked={field.value}
+                  onCheckedChange={(checked) => field.onChange(checked)}
+                />
+              )}
+            />
 
             <Button
               type="submit"

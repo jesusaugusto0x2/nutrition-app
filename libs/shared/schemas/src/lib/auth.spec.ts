@@ -123,7 +123,16 @@ describe('signInSchema', () => {
         email: ' Owner@Example.com ',
         password: ' secret ',
       }),
-    ).toEqual({ email: 'owner@example.com', password: ' secret ' });
+    ).toMatchObject({ email: 'owner@example.com', password: ' secret ' });
+  });
+
+  it('keeps the session open unless told otherwise', () => {
+    const body = { email: 'owner@example.com', password: 'secret' };
+
+    expect(signInSchema.parse(body).keepSession).toBe(true);
+    expect(
+      signInSchema.parse({ ...body, keepSession: false }).keepSession,
+    ).toBe(false);
   });
 
   it('accepts a password of the maximum length', () => {
@@ -143,6 +152,7 @@ describe('signInSchema', () => {
     { email: 'not-an-email', password: 'secret' },
     { email: 'owner@example.com' },
     { password: 'secret' },
+    { email: 'owner@example.com', password: 'secret', keepSession: 'no' },
   ])('rejects %o', (body) => {
     expect(signInSchema.safeParse(body).success).toBe(false);
   });

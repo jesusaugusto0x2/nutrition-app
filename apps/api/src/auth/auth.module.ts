@@ -24,6 +24,7 @@ import { PasswordResetService } from './passwords/password-reset.service';
 import { PortalInvitationAcceptanceService } from './portal-invitations/portal-invitation-acceptance.service';
 import { PortalInvitationsAuthController } from './portal-invitations/portal-invitations-auth.controller';
 import { AuthThrottlerGuard } from './rate-limit/auth-throttler.guard';
+import { FailedSignInService } from './rate-limit/failed-sign-in.service';
 import { createThrottlerOptions } from './rate-limit/rate-limit';
 import { SessionCookie } from './sessions/session-cookie';
 import { SessionsRepository } from './sessions/sessions.repository';
@@ -56,6 +57,7 @@ import { AuthTokensRepository } from './tokens/auth-tokens.repository';
     AuthTokensRepository,
     CredentialsRepository,
     EmailVerificationService,
+    FailedSignInService,
     GoogleAuthService,
     GoogleFlowCookie,
     GoogleOidcClient,

@@ -88,11 +88,12 @@ export class AuthService {
     userId: string,
     previousToken: string | null,
     userAgent: string | undefined,
+    options?: { keep: boolean },
   ): Promise<CreatedSession> {
     if (previousToken) {
       await this.sessions.revokeByToken(previousToken);
     }
-    return this.sessions.create(userId, userAgent);
+    return this.sessions.create(userId, userAgent, options);
   }
 
   async signOut(token: string | null): Promise<void> {

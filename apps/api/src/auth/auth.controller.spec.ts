@@ -15,7 +15,11 @@ import { AllExceptionsFilter } from '../common/filters/all-exceptions.filter';
 import { APP_CONFIG } from '../config/app-config';
 import type { Database, DatabaseConnection } from '../database/client';
 import { DATABASE } from '../database/database.tokens';
-import { authTokens, users } from '../database/schema';
+import {
+  authTokens,
+  sessions as sessionsTable,
+  users,
+} from '../database/schema';
 import { insertAuthToken, insertUser } from '../database/testing/fixtures';
 import { createTestDatabase } from '../database/testing/test-database';
 import { TransactionRunner } from '../database/transaction-runner';
@@ -35,7 +39,11 @@ import {
   VERIFY_EMAIL_RATE_LIMITS,
 } from './rate-limit/rate-limit';
 import { PRODUCTION_SESSION_COOKIE } from './sessions/session-cookie';
-import { SessionsService } from './sessions/sessions.service';
+import {
+  SESSION_ABSOLUTE_LIFETIME_MS,
+  SESSION_SHORT_LIFETIME_MS,
+  SessionsService,
+} from './sessions/sessions.service';
 import { hashOpaqueToken } from './tokens/opaque-token';
 
 const PASSWORD = 'correct horse battery staple';
@@ -240,6 +248,7 @@ describe('AuthController', () => {
         statusCode: 401,
         code: 'INVALID_CREDENTIALS',
         message: 'Invalid email or password',
+        signInAttempts: { remaining: 4, pauseSeconds: 900 },
         path: '/api/auth/sign-in',
       });
       expect(unknownEmail).toEqual(wrongPassword);
@@ -248,6 +257,48 @@ describe('AuthController', () => {
         expect(response.headers.getSetCookie()).toEqual([]);
       }
     });
+
+    it.each([
+      ['checked', { keepSession: true }, SESSION_ABSOLUTE_LIFETIME_MS],
+      ['missing', {}, SESSION_ABSOLUTE_LIFETIME_MS],
+      ['unchecked', { keepSession: false }, SESSION_SHORT_LIFETIME_MS],
+    ])(
+      'limits the session and its cookie with keepSession %s',
+      async (name, body, lifetime) => {
+        const email = `keep-${name}@example.com`;
+        await insertUser(connection.db, {
+          email,
+          passwordHash,
+          emailVerifiedAt: VERIFIED_AT,
+        });
+
+        const response = await post('sign-in', {
+          email,
+          password: PASSWORD,
+          ...body,
+        });
+
+        expect(response.status).toBe(200);
+        const [row] = await connection.db
+          .select()
+          .from(sessionsTable)
+          .where(
+            eq(
+              sessionsTable.tokenHash,
+              hashOpaqueToken(sessionTokenFrom(response)),
+            ),
+          );
+        expect(row.expiresAt.getTime() - row.lastUsedAt.getTime()).toBe(
+          lifetime,
+        );
+        const [cookie] = response.headers.getSetCookie();
+        if (lifetime === SESSION_SHORT_LIFETIME_MS) {
+          expect(cookie).not.toMatch(/Expires|Max-Age/i);
+        } else {
+          expect(cookie).toContain(`Expires=${row.expiresAt.toUTCString()}`);
+        }
+      },
+    );
 
     it('rejects a malformed body with a validation error before hashing', async () => {
       const tooLong = 'a'.repeat(257);
@@ -339,6 +390,90 @@ describe('AuthController', () => {
         expect(retryAfter).toBeGreaterThan(0);
         expect(retryAfter).toBeLessThanOrEqual(email.ttl / 1000);
         expect(response.headers.getSetCookie()).toEqual([]);
+      });
+
+      it('counts the attempts left identically with and without an account', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        await insertUser(connection.db, {
+          email: 'count-wrong@example.com',
+          passwordHash,
+        });
+        await insertUser(connection.db, { email: 'count-google@example.com' });
+
+        const bodiesFor = async (target: string) => {
+          const bodies: Awaited<ReturnType<typeof errorBody>>[] = [];
+          for (let index = 0; index < email.limit; index++) {
+            bodies.push(
+              await errorBody(await signIn(target, 'not the password')),
+            );
+          }
+          return bodies;
+        };
+        const wrong = await bodiesFor('count-wrong@example.com');
+        const unknown = await bodiesFor('count-nobody@example.com');
+        const google = await bodiesFor('count-google@example.com');
+
+        expect(wrong.map((body) => body.signInAttempts)).toEqual(
+          [4, 3, 2, 1, 0].map((remaining) => ({
+            remaining,
+            pauseSeconds: 900,
+          })),
+        );
+        expect(unknown).toEqual(wrong);
+        expect(google).toEqual(wrong);
+      });
+
+      it('starts the pause with the last failed attempt, so the wait it reports is true', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const target = 'pause@example.com';
+        await insertUser(connection.db, {
+          email: target,
+          passwordHash,
+          emailVerifiedAt: VERIFIED_AT,
+        });
+        await signInTimes(email.limit - 1, () => signIn(target, 'wrong'));
+        // The earlier attempts are ten minutes old when the last one fails.
+        vi.setSystemTime(Date.now() + 10 * 60_000);
+        const last = await errorBody(await signIn(target, 'wrong'));
+        const start = Date.now();
+
+        vi.setSystemTime(start + 899_000);
+        const early = await signIn(target, PASSWORD);
+        vi.setSystemTime(start + 900_000);
+        const onTime = await signIn(target, PASSWORD);
+
+        expect(last.signInAttempts).toEqual({
+          remaining: 0,
+          pauseSeconds: 900,
+        });
+        expect(early.status).toBe(429);
+        expect(early.headers.get('retry-after')).toBe('1');
+        expect(onTime.status).toBe(200);
+      });
+
+      it('does not pause after a correct password on the last attempt', async () => {
+        const target = 'last-right@example.com';
+        await insertUser(connection.db, {
+          email: target,
+          passwordHash,
+          emailVerifiedAt: VERIFIED_AT,
+        });
+        await signInTimes(email.limit - 1, () => signIn(target, 'wrong'));
+
+        expect((await signIn(target, PASSWORD)).status).toBe(200);
+      });
+
+      it('reports the IP counter when it is the closest to its limit', async () => {
+        const clientIp = nextIp();
+        await signInTimes(ip.limit - 2, (index) =>
+          signIn(`ip-left-${index}@example.com`, 'wrong', undefined, clientIp),
+        );
+
+        const body = await errorBody(
+          await signIn('ip-left@example.com', 'wrong', undefined, clientIp),
+        );
+
+        expect(body.signInAttempts?.remaining).toBe(1);
       });
 
       it('limits an email even when every attempt comes from a different IP', async () => {

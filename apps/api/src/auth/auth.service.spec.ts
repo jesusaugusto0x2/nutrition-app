@@ -246,18 +246,20 @@ describe('AuthService', () => {
     sessions.create.mockResolvedValue(created);
 
     await expect(
-      service.startSession(USER_ID, 'old-token', 'Agent'),
+      service.startSession(USER_ID, 'old-token', 'Agent', { keep: false }),
     ).resolves.toBe(created);
 
     expect(sessions.revokeByToken).toHaveBeenCalledWith('old-token');
-    expect(sessions.create).toHaveBeenCalledWith(USER_ID, 'Agent');
+    expect(sessions.create).toHaveBeenCalledWith(USER_ID, 'Agent', {
+      keep: false,
+    });
   });
 
   it('creates a session without revoking anything when there is no cookie', async () => {
     await service.startSession(USER_ID, null, undefined);
 
     expect(sessions.revokeByToken).not.toHaveBeenCalled();
-    expect(sessions.create).toHaveBeenCalledWith(USER_ID, undefined);
+    expect(sessions.create).toHaveBeenCalledWith(USER_ID, undefined, undefined);
   });
 
   it('revokes the current session on sign-out, if there is one', async () => {

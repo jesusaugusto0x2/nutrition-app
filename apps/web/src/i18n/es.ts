@@ -613,6 +613,8 @@ export const es = {
     password: 'Contraseña',
     passwordRequired: 'Escribe tu contraseña.',
     forgotPassword: '¿Olvidaste tu contraseña?',
+    keepSessionPhone: 'Mantener la sesión abierta en este teléfono',
+    keepSessionComputer: 'Mantener la sesión abierta en esta computadora',
     submit: 'Entrar',
     submitLocked: (time: string) => `Entrar · disponible en ${time}`,
     noAccount: '¿Eres nutricionista y no tienes cuenta?',
@@ -621,6 +623,13 @@ export const es = {
       '¿Eres paciente? Entra con el enlace de invitación que te envió tu nutricionista.',
     invalidCredentialsTitle: 'El email o la contraseña no coinciden.',
     invalidCredentialsBody: 'Revisa e inténtalo de nuevo.',
+    /** Follows `invalidCredentialsBody`. */
+    attemptsLeft: (attempts: number, minutes: number) =>
+      `${
+        attempts === 1 ? 'Te queda 1 intento' : `Te quedan ${attempts} intentos`
+      } antes de una pausa de ${
+        minutes === 1 ? '1 minuto' : `${minutes} minutos`
+      }.`,
     tooManyAttemptsTitle: 'Demasiados intentos.',
     tooManyAttemptsBody: (minutes: number) =>
       `Por seguridad pausamos el acceso con contraseña. Podrás intentar de nuevo en ${

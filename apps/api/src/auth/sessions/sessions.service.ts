@@ -18,6 +18,8 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** A session ends this long after sign-in, however active it is. */
 export const SESSION_ABSOLUTE_LIFETIME_MS = 30 * DAY_MS;
+/** The same limit when the user chose not to keep the session open. */
+export const SESSION_SHORT_LIFETIME_MS = 12 * 60 * MINUTE_MS;
 /** A session ends when unused for this long. */
 export const SESSION_IDLE_TIMEOUT_MS = 7 * DAY_MS;
 /** `last_used_at` is written at most this often, not on every request. */
@@ -45,10 +47,14 @@ export class SessionsService {
   async create(
     userId: string,
     userAgent: string | null | undefined,
+    { keep = true }: { keep?: boolean } = {},
   ): Promise<CreatedSession> {
     const now = this.clock.now();
     const token = generateOpaqueToken();
-    const expiresAt = new Date(now.getTime() + SESSION_ABSOLUTE_LIFETIME_MS);
+    const expiresAt = new Date(
+      now.getTime() +
+        (keep ? SESSION_ABSOLUTE_LIFETIME_MS : SESSION_SHORT_LIFETIME_MS),
+    );
 
     await this.repository.create({
       userId,
