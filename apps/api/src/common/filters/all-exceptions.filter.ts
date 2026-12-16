@@ -12,6 +12,8 @@ import {
   type ApiErrorCode,
   type ApiErrorDetail,
   apiErrorCodeSchema,
+  type SignInAttempts,
+  signInAttemptsSchema,
 } from '@nutri/schemas';
 import type { Request } from 'express';
 import { ZodSerializationException, ZodValidationException } from 'nestjs-zod';
@@ -32,6 +34,7 @@ interface ErrorBody {
   code: ApiErrorCode;
   message: string;
   details?: ApiErrorDetail[];
+  signInAttempts?: SignInAttempts;
 }
 
 /**
@@ -88,11 +91,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (statusCode >= 500 && statusCode !== HttpStatus.SERVICE_UNAVAILABLE) {
         return internalError();
       }
+      const signInAttempts = explicitSignInAttempts(exception);
       return {
         statusCode,
         code:
           explicitCode(exception) ?? CODE_BY_STATUS[statusCode] ?? 'HTTP_ERROR',
         message: exception.message,
+        ...(signInAttempts && { signInAttempts }),
       };
     }
 
@@ -148,6 +153,18 @@ function explicitCode(exception: HttpException): ApiErrorCode | undefined {
   const result = apiErrorCodeSchema.safeParse(
     getStringProperty(exception.getResponse(), 'code'),
   );
+  return result.success ? result.data : undefined;
+}
+
+/** The numbers `LocalAuthGuard` adds to a failed sign-in. */
+function explicitSignInAttempts(
+  exception: HttpException,
+): SignInAttempts | undefined {
+  const response = exception.getResponse();
+  if (typeof response !== 'object' || !('signInAttempts' in response)) {
+    return undefined;
+  }
+  const result = signInAttemptsSchema.safeParse(response.signInAttempts);
   return result.success ? result.data : undefined;
 }
 

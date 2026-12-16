@@ -77,6 +77,20 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
+  it('keeps valid sign-in attempts and drops anything else', () => {
+    const attempts = { remaining: 2, pauseSeconds: 900 };
+
+    const kept = setup().run(
+      new UnauthorizedException({ signInAttempts: attempts }),
+    );
+    const dropped = setup().run(
+      new UnauthorizedException({ signInAttempts: { email: 'a@b.co' } }),
+    );
+
+    expect(kept.body.signInAttempts).toEqual(attempts);
+    expect(dropped.body).not.toHaveProperty('signInAttempts');
+  });
+
   it('maps a 429 to TOO_MANY_REQUESTS', () => {
     const { run } = setup();
 

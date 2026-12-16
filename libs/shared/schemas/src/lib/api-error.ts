@@ -45,16 +45,33 @@ export const apiErrorDetailSchema = z.object({
   code: z.string(),
 });
 
+/**
+ * How close a failed sign-in is to the rate limit. It counts requests, not
+ * accounts, so it says nothing about whether the email has one.
+ */
+export const signInAttemptsSchema = z.object({
+  /** Attempts left before sign-in pauses. */
+  remaining: z.number().int().nonnegative(),
+  /**
+   * The pause in seconds: how long it will last while attempts remain, how
+   * long is left of it once `remaining` is 0.
+   */
+  pauseSeconds: z.number().int().positive(),
+});
+
 /** Body of every error response returned by the API. */
 export const apiErrorSchema = z.object({
   statusCode: z.number().int(),
   code: apiErrorCodeSchema,
   message: z.string(),
   details: z.array(apiErrorDetailSchema).optional(),
+  /** Only with `INVALID_CREDENTIALS`. */
+  signInAttempts: signInAttemptsSchema.optional(),
   path: z.string(),
   timestamp: z.iso.datetime(),
 });
 
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
+export type SignInAttempts = z.infer<typeof signInAttemptsSchema>;
 export type ApiErrorDetail = z.infer<typeof apiErrorDetailSchema>;
 export type ApiError = z.infer<typeof apiErrorSchema>;
